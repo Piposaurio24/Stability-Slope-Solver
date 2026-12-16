@@ -1,0 +1,1214 @@
+"""Build docs/Slope_Stability_Solver_project_guide.pdf, the project guide.
+
+    python docs/build_guide.py
+
+Needs reportlab and matplotlib (pip install -e ".[dev]"). Draws its two
+figures into docs/figures/ first. Rerun it after each step: update the STAGES
+list (step status, details, checkpoint notes) and anything in the sections that changed.
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import date
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (
+    Image,
+    KeepTogether,
+    ListFlowable,
+    ListItem,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
+from slope import load_model
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "docs" / "Slope_Stability_Solver_project_guide.pdf"
+FIG_DIR = ROOT / "docs" / "figures"
+FIG_SLOPE = FIG_DIR / "guide_slope.png"
+FIG_SLICE = FIG_DIR / "guide_slice.png"
+REPO = "https://github.com/Piposaurio24/Stability-Slope-Solver"
+
+INK = colors.HexColor("#191919")
+INK_2 = colors.HexColor("#666666")
+RULE = colors.HexColor("#e7e7e7")
+ACCENT = colors.HexColor("#257de0")
+TINT = colors.HexColor("#f3f7fd")
+PLANNED = colors.HexColor("#b5b5b5")
+
+
+# --- figures ---------------------------------------------------------------
+
+
+def _style_axes(ax) -> None:
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color("#999999")
+    ax.tick_params(colors="#666666", labelsize=8)
+
+
+def draw_slope_figure() -> None:
+    """The step 3 example slope with an illustrative trial circle cut into slices."""
+    model = load_model(ROOT / "examples" / "homogeneous_dry.yaml")
+    sx, sy = model.surface[:, 0], model.surface[:, 1]
+
+    # A trial circle through the toe (20, 0), centred above the slope face.
+    xc, yc = 24.0, 48.0
+    r = math.hypot(20 - xc, 0 - yc)
+    x_in = 20.0
+    x_out = xc + math.sqrt(r**2 - (yc - 20) ** 2)  # where it meets the crest (y = 20)
+
+    def circle_y(x):
+        return yc - np.sqrt(r**2 - (x - xc) ** 2)
+
+    fig, ax = plt.subplots(figsize=(7.4, 4.3), dpi=220)
+    ax.fill_between(sx, sy, -12, color="#eee6d8", lw=0)
+    xm = np.linspace(x_in, x_out, 200)
+    ax.fill_between(xm, circle_y(xm), model.ground_elevation(xm), color="#d4e5fa", lw=0)
+
+    edges = np.linspace(x_in, x_out, 11)
+    for x in edges[1:-1]:
+        ax.plot([x, x], [circle_y(x), model.ground_elevation(x)], color="#257de0", lw=0.8)
+
+    theta = np.linspace(0, 2 * np.pi, 400)
+    ax.plot(xc + r * np.cos(theta), yc + r * np.sin(theta), color="#257de0", lw=0.6, ls=(0, (3, 3)), alpha=0.5)
+    ax.plot(xm, circle_y(xm), color="#257de0", lw=1.8)
+    ax.plot(sx, sy, color="#191919", lw=1.6)
+
+    ax.plot([xc], [yc], "o", color="#191919", ms=3.5)
+    ax.plot([xc, x_out], [yc, 20], color="#666666", lw=0.8)
+    ax.text(xc - 1.5, yc + 1.5, "Centre", fontsize=8.5, color="#191919", ha="right")
+    ax.text((xc + x_out) / 2 + 1.2, (yc + 20) / 2 + 1.0, "R", fontsize=9, color="#666666")
+
+    ax.annotate(
+        "Toe", (20, 0), (8, 6), fontsize=8.5, color="#191919", arrowprops=dict(arrowstyle="-", color="#999999", lw=0.7)
+    )
+    ax.annotate(
+        "Crest",
+        (60, 20),
+        (68, 27),
+        fontsize=8.5,
+        color="#191919",
+        arrowprops=dict(arrowstyle="-", color="#999999", lw=0.7),
+    )
+    ax.annotate(
+        "Trial slip circle",
+        (45, circle_y(45)),
+        (58, 2),
+        fontsize=8.5,
+        color="#257de0",
+        arrowprops=dict(arrowstyle="-", color="#257de0", lw=0.7),
+    )
+    xs5 = (edges[5] + edges[6]) / 2
+    ax.annotate(
+        "One slice",
+        (xs5, (circle_y(xs5) + model.ground_elevation(xs5)) / 2),
+        (64, 11),
+        fontsize=8.5,
+        color="#191919",
+        arrowprops=dict(arrowstyle="-", color="#999999", lw=0.7),
+    )
+    ax.text(84, -8, "Silty clay\nγ = 120 pcf, c′ = 200 psf, φ′ = 20°", fontsize=8, color="#666666", ha="center")
+
+    ax.set_xlim(0, 100)
+    ax.set_ylim(-12, 56)
+    ax.set_aspect("equal")
+    ax.set_xlabel("x (ft)", fontsize=8.5, color="#666666")
+    ax.set_ylabel("Elevation (ft)", fontsize=8.5, color="#666666")
+    _style_axes(ax)
+    fig.tight_layout()
+    fig.savefig(FIG_SLOPE)
+    plt.close(fig)
+
+
+def draw_slice_figure() -> None:
+    """Forces on one slice, as Spencer's method treats them."""
+    fig, ax = plt.subplots(figsize=(5.0, 4.8), dpi=220)
+
+    bl, br = np.array([0.0, 0.0]), np.array([4.0, 1.6])  # base: rises to the right at alpha
+    tr, tl = np.array([4.0, 6.0]), np.array([0.0, 5.2])  # top: the ground surface
+    ax.fill([bl[0], br[0], tr[0], tl[0]], [bl[1], br[1], tr[1], tl[1]], color="#d4e5fa", ec="#191919", lw=1.4)
+
+    d = (br - bl) / np.linalg.norm(br - bl)  # along the base, up-slope
+    n = np.array([-d[1], d[0]])  # normal to the base, into the slice
+
+    def arrow(start, end, color="#191919", ls="-"):
+        ax.annotate(
+            "",
+            end,
+            start,
+            arrowprops=dict(arrowstyle="-|>", color=color, lw=1.4, ls=ls, shrinkA=0, shrinkB=0, mutation_scale=11),
+        )
+
+    # Weight
+    cen = np.array([2.0, 3.2])
+    arrow(cen, cen + [0, -2.3])
+    ax.text(cen[0] + 0.15, cen[1] - 1.2, "W", fontsize=15, style="italic")
+
+    # Effective normal force and pore force on the base (both act normal to it)
+    base = br - bl
+    p_n = bl + 0.35 * base
+    arrow(p_n - 1.7 * n, p_n)
+    ax.text(*(p_n - 1.7 * n + [-0.45, -0.45]), "N′", fontsize=15, style="italic")
+    p_u = bl + 0.6 * base
+    arrow(p_u - 1.4 * n, p_u, color="#666666", ls=(0, (3, 2)))
+    ax.text(*(p_u - 1.4 * n + [0.1, -0.4]), "u·l", fontsize=13, style="italic", color="#666666")
+
+    # Mobilized shear, along the base resisting the slide (toward the crest)
+    p_s = bl + 0.74 * base - 0.3 * n
+    arrow(p_s, p_s + 1.0 * d)
+    ax.text(*(p_s + 0.5 * d - 0.55 * n), "S", fontsize=15, style="italic")
+
+    # Interslice forces, parallel, at angle theta
+    th = math.radians(14)
+    u_th = np.array([math.cos(th), math.sin(th)])
+    pl = np.array([0.0, 2.4])
+    arrow(pl - 1.9 * u_th, pl)
+    ax.text(pl[0] - 2.2, pl[1] - 0.05, "Z", fontsize=15, style="italic")
+    ax.text(pl[0] - 1.95, pl[1] - 0.2, "L", fontsize=10, style="italic")
+    pr = np.array([4.0, 3.9])
+    arrow(pr + 1.9 * u_th, pr)
+    ax.text(pr[0] + 2.0, pr[1] + 0.35, "Z", fontsize=15, style="italic")
+    ax.text(pr[0] + 2.25, pr[1] + 0.2, "R", fontsize=10, style="italic")
+    ax.plot([pr[0], pr[0] + 1.6], [pr[1], pr[1]], color="#999999", lw=0.7, ls=(0, (2, 2)))
+    a = np.linspace(0, th, 20)
+    ax.plot(pr[0] + 1.25 * np.cos(a), pr[1] + 1.25 * np.sin(a), color="#999999", lw=0.7)
+    ax.text(pr[0] + 1.35, pr[1] + 0.05, "θ", fontsize=13, color="#666666")
+
+    # Base angle alpha
+    ax.plot([-0.2, 1.4], [0, 0], color="#999999", lw=0.7, ls=(0, (2, 2)))
+    a = np.linspace(0, math.atan2(d[1], d[0]), 20)
+    ax.plot(1.0 * np.cos(a), 1.0 * np.sin(a), color="#999999", lw=0.7)
+    ax.text(1.1, 0.08, "α", fontsize=13, color="#666666")
+
+    # Width b, above the slice
+    for x in (0.0, 4.0):
+        ax.plot([x, x], [6.25 if x else 5.45, 6.95], color="#999999", lw=0.6)
+    ax.annotate(
+        "", (4, 6.8), (0, 6.8), arrowprops=dict(arrowstyle="<->", color="#666666", lw=0.8, shrinkA=0, shrinkB=0)
+    )
+    ax.text(2, 7.0, "b", fontsize=13, style="italic", color="#666666", ha="center")
+
+    ax.set_xlim(-2.8, 7.0)
+    ax.set_ylim(-1.9, 7.6)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(FIG_SLICE)
+    plt.close(fig)
+
+
+# --- fonts and styles ------------------------------------------------------
+
+
+def _register_fonts() -> tuple[str, str, str]:
+    fonts = Path("C:/Windows/Fonts")
+    faces = {"Sans": "segoeui.ttf", "Sans-Bold": "segoeuib.ttf", "Sans-Italic": "segoeuii.ttf"}
+    if all((fonts / f).exists() for f in faces.values()):
+        for name, f in faces.items():
+            pdfmetrics.registerFont(TTFont(name, str(fonts / f)))
+        pdfmetrics.registerFontFamily(
+            "Sans", normal="Sans", bold="Sans-Bold", italic="Sans-Italic", boldItalic="Sans-Bold"
+        )
+        return "Sans", "Sans-Bold", "Sans-Italic"
+    return "Helvetica", "Helvetica-Bold", "Helvetica-Oblique"
+
+
+REG, BOLD, ITAL = _register_fonts()
+
+S = {
+    "title": ParagraphStyle("title", fontName=BOLD, fontSize=26, leading=32, textColor=INK, spaceAfter=10),
+    "subtitle": ParagraphStyle("subtitle", fontName=REG, fontSize=13, leading=18, textColor=INK_2, spaceAfter=4),
+    "h1": ParagraphStyle("h1", fontName=BOLD, fontSize=17, leading=22, textColor=INK, spaceBefore=6, spaceAfter=8),
+    "h2": ParagraphStyle("h2", fontName=BOLD, fontSize=12.5, leading=17, textColor=INK, spaceBefore=10, spaceAfter=4),
+    "stage": ParagraphStyle(
+        "stage", fontName=BOLD, fontSize=14, leading=19, textColor=INK, spaceBefore=14, spaceAfter=8
+    ),
+    "body": ParagraphStyle("body", fontName=REG, fontSize=10.5, leading=15, textColor=INK, spaceAfter=6),
+    "small": ParagraphStyle("small", fontName=REG, fontSize=9, leading=12.5, textColor=INK_2, spaceAfter=4),
+    "cell": ParagraphStyle("cell", fontName=REG, fontSize=9, leading=12, textColor=INK),
+    "cellb": ParagraphStyle("cellb", fontName=BOLD, fontSize=9, leading=12, textColor=INK),
+    "box": ParagraphStyle("box", fontName=REG, fontSize=8.3, leading=10.5, textColor=INK, alignment=TA_CENTER),
+    "boxb": ParagraphStyle("boxb", fontName=BOLD, fontSize=9.3, leading=12, textColor=INK, alignment=TA_CENTER),
+    "eq": ParagraphStyle("eq", fontName=REG, fontSize=10.5, leading=16, textColor=INK, leftIndent=24, spaceAfter=6),
+    "code": ParagraphStyle(
+        "code",
+        fontName="Courier",
+        fontSize=8.8,
+        leading=12,
+        textColor=INK,
+        leftIndent=8,
+        backColor=colors.HexColor("#f5f5f5"),
+        borderPadding=(6, 6, 6, 6),
+        spaceBefore=4,
+        spaceAfter=10,
+    ),
+}
+
+
+def P(text: str, style: str = "body") -> Paragraph:
+    return Paragraph(text, S[style])
+
+
+def code(text: str) -> str:
+    return f"<font face='Courier'>{text}</font>"
+
+
+def bullets(items: list[str], style: str = "body") -> ListFlowable:
+    return ListFlowable(
+        [ListItem(P(i, style), leftIndent=12, bulletColor=INK_2) for i in items],
+        bulletType="bullet",
+        start="•",
+        leftIndent=12,
+        bulletFontName=REG,
+        bulletFontSize=9,
+    )
+
+
+def table(rows: list[list[str]], widths: list[float], header: bool = True) -> Table:
+    data = [[P(c, "cellb" if (header and r == 0) else "cell") for c in row] for r, row in enumerate(rows)]
+    t = Table(data, colWidths=widths, repeatRows=1 if header else 0)
+    style = [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.5, RULE),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+    ]
+    if header:
+        style += [("LINEBELOW", (0, 0), (-1, 0), 1, INK_2)]
+    t.setStyle(TableStyle(style))
+    return t
+
+
+def callout(text: str) -> Table:
+    t = Table([[P(text, "body")]], colWidths=[6.5 * inch])
+    t.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), TINT),
+                ("LINEBEFORE", (0, 0), (0, -1), 3, ACCENT),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    return t
+
+
+STATUS = {
+    "done": ("Done", ACCENT, "#257de0"),
+    "progress": ("In progress", colors.HexColor("#8fbaf0"), "#257de0"),
+    "planned": ("Planned", PLANNED, "#888888"),
+}
+
+
+def step(number: int, title: str, status: str, what: str, details: list[str]) -> list:
+    label, badge, label_color = STATUS[status]
+    head = Table(
+        [
+            [
+                P(f"<font color='#ffffff'><b>{number}</b></font>", "boxb"),
+                P(title, "h2"),
+                P(f"<font color='{label_color}'>{label}</font>", "small"),
+            ]
+        ],
+        colWidths=[0.36 * inch, 5.29 * inch, 0.85 * inch],
+    )
+    head.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (0, 0), badge),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (1, 0), (1, 0), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ]
+        )
+    )
+    return [KeepTogether([head, Spacer(1, 4), P(what), bullets(details)]), Spacer(1, 6)]
+
+
+def checkpoint(title: str, items: list[str], status: str) -> list:
+    """A stage's gray checkpoint: don't move on until every item is true."""
+    body = [P(f"<b>{title}</b>", "cell"), bullets(items, "cell"), P(status, "small")]
+    t = Table([[body]], colWidths=[6.5 * inch])
+    t.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f2f2f2")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    return [KeepTogether([t]), Spacer(1, 14)]
+
+
+def pipeline_diagram() -> Table:
+    # (name, description, built yet?)
+    boxes = [
+        ("Input", "Slope, soils;<br/>checked on load", True),
+        ("Water, loads", "Pore pressure,<br/>surcharge", False),
+        ("Slices", "Cut a circle<br/>into slices", False),
+        ("Solve", "OMS, Bishop,<br/>Spencer FS", False),
+        ("Search", "Find the<br/>lowest FS", False),
+        ("Report", "Table, figures,<br/>command line", False),
+    ]
+    row = []
+    for i, (name, desc, _) in enumerate(boxes):
+        row.append([P(name, "boxb"), P(desc, "box")])
+        if i < len(boxes) - 1:
+            row.append(P("<font size='14' color='#666666'>→</font>", "boxb"))
+    widths = [0.2 * inch if i % 2 else 0.92 * inch for i in range(len(row))]
+    t = Table([row], colWidths=widths, rowHeights=[0.8 * inch])
+    style = [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+    ]
+    for j, (_, _, built) in enumerate(boxes):
+        i = 2 * j
+        style += [
+            ("BOX", (i, 0), (i, 0), 1.2 if built else 0.8, ACCENT if built else INK_2),
+            ("BACKGROUND", (i, 0), (i, 0), TINT if built else colors.HexColor("#fafafa")),
+        ]
+    t.setStyle(TableStyle(style))
+    return t
+
+
+def slice_panel() -> Table:
+    """The slice diagram with its explanation beside it."""
+    text = [
+        P(
+            "Every method works from the same picture. The slice's weight W pulls it down the slip surface. The "
+            "base pushes back with a normal force N′ (carried by the soil grains) and a water force u·l (pore "
+            "pressure times base length), and resists sliding with a shear force S."
+        ),
+        P(
+            "S is the base's strength divided by the factor of safety: S = (c′ l + N′ tan φ′) / F. The "
+            "neighbouring slices push on its sides with forces Z<sub>L</sub> and Z<sub>R</sub>."
+        ),
+        P(
+            "b: width; α: base angle; l = b / cos α: base length. Spencer's method puts both interslice forces at "
+            "one angle θ; Bishop's simplified method takes them as horizontal (θ = 0).",
+            "small",
+        ),
+    ]
+    w = 2.9 * inch
+    t = Table([[Image(str(FIG_SLICE), width=w, height=w * 4.8 / 5.0), text]], colWidths=[3.0 * inch, 3.5 * inch])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+    return t
+
+
+def _footer(canvas, doc):
+    canvas.saveState()
+    canvas.setFont(REG, 8.5)
+    canvas.setFillColor(INK_2)
+    canvas.drawString(inch, 0.6 * inch, "Slope Stability Solver · project guide")
+    canvas.drawRightString(letter[0] - inch, 0.6 * inch, f"Page {doc.page}")
+    canvas.restoreState()
+
+
+# --- the build log -----------------------------------------------------------
+# The plan's 16 steps in 5 stages, each stage ending in a checkpoint, as on the
+# project whiteboard. Step: (number, title, status, what, details), where status
+# is "done", "progress" or "planned". Update as each step moves on.
+
+STAGES = [
+    {
+        "title": "Stage 1 · Theory, benchmarks and repo (week 1)",
+        "steps": [
+            (
+                1,
+                "Refresh the theory",
+                "progress",
+                "Review the method of slices (ordinary, Bishop simplified, Janbu, Spencer) in Duncan, Wright and "
+                "Brandon, <i>Soil Strength and Slope Stability</i>, ch. 6–7; write down each method's interslice "
+                "assumption and which equilibrium it satisfies; derive Bishop's equation by hand once; and look up "
+                "the target factors of safety in USACE EM 1110-2-1902.",
+                [
+                    f"{code('docs/theory.md')} holds the notation, the assumptions table, the equation for each "
+                    "method, pore pressure and loads, the tests that follow from theory, and the search strategy. "
+                    "Target factors of safety: 1.5 for long-term steady seepage, 1.3 at the end of construction.",
+                    "<b>Finding:</b> Spencer's equations reduce exactly to the other methods when the interslice "
+                    "angle θ is zero. Its moment equation then gives Bishop simplified, and its force equation "
+                    "gives Janbu simplified (uncorrected). The algebra was checked by hand, and it gives step 10 a "
+                    "ready-made test.",
+                    "<b>Pitfalls noted for later:</b> in Bishop's method the term m<sub>α</sub> can become small "
+                    "near the toe, where the base dips steeply, and the result is then unreliable (Whitman and "
+                    "Bailey, 1967). The ordinary method can give negative normal forces when pore pressure is high.",
+                    "<b>Still to do:</b> the hand derivation of Bishop's equation, which has a place reserved in "
+                    "theory.md, and the reading itself. Sign conventions differ between sources, so each equation "
+                    "is to be checked against the textbook before it is coded.",
+                ],
+            ),
+            (
+                2,
+                "Pick the benchmark cases",
+                "planned",
+                "Choose 3–4 published problems with known factors of safety before writing the solver, because "
+                "they decide what the solver must support.",
+                [
+                    "Sources: Duncan, Wright and Brandon's worked examples, the ACADS benchmark problems (Giam and "
+                    "Donald, 1989), and a USACE example.",
+                    "At least one dry case, one with a water table and one layered.",
+                    f"For each: geometry, soils and the published factor of safety for each method, recorded in "
+                    f"{code('validation/cases/')}.",
+                    "Many published benchmarks use SI units, so they will need the unit conversion planned in step 4.",
+                ],
+            ),
+            (
+                3,
+                "Set up the repo",
+                "done",
+                "Create the repository, the package layout, the tools that keep the code tidy, and automatic testing.",
+                [
+                    f"Repository: <link href='{REPO}' color='#257de0'>Piposaurio24/Stability-Slope-Solver</link>, "
+                    f"linked to the local project folder as {code('origin')}.",
+                    f"<b>Layout:</b> one package, {code('src/slope/')}, with a module per job: {code('soils')}, "
+                    f"{code('geometry')}, {code('inputs')} (file format and checks), {code('slices')}, "
+                    f"{code('methods/')} ({code('oms')}, {code('bishop')}, {code('spencer')}), {code('search')} "
+                    f"and {code('plot')}. Modules for later steps are placeholders whose docstring says what goes "
+                    "there and in which step, so the structure is visible from the start.",
+                    "<b>Environment:</b> Python 3.15 in a virtual environment with numpy, scipy, shapely, pydantic, "
+                    f"matplotlib, PyYAML and pytest, declared in {code('pyproject.toml')}. "
+                    f"{code('pip install -e .[dev]')} installs the package so tests and scripts can import it, "
+                    "and edits take effect without reinstalling.",
+                    "<b>ruff</b> checks the code (style, unused imports, likely bugs, import order) and formats it "
+                    "consistently.",
+                    "<b>GitHub Actions</b> runs ruff and the tests on Python 3.11 and 3.13 on every push and pull "
+                    "request, so a change that breaks something is caught at once.",
+                    f"MIT license, {code('.gitignore')}, and a short {code('CONTRIBUTING.md')}: setup, the checks "
+                    "to run before a pull request, and the conventions (US units, equations kept in theory.md, a "
+                    "test with every feature).",
+                    f"<b>Finding:</b> on this computer the {code('python')} command only opens the Microsoft Store; "
+                    f"Python is reached through the {code('py')} launcher.",
+                    "<b>Restructured once:</b> the first version was a package called slopestab with a single "
+                    "module, built for an earlier 13-step plan. When the plan was revised to these 16 steps, the "
+                    "code was moved into the layout above and the input checks were rewritten with pydantic.",
+                ],
+            ),
+        ],
+        "checkpoint": (
+            "Checkpoint 1",
+            [
+                "docs/theory.md has your hand-derived equations and the assumptions table",
+                "Benchmark table filled in for every case",
+                "CI is green on a placeholder test",
+            ],
+            "Where it stands: the assumptions table is written; the hand derivation and the benchmark table are "
+            "not. The tests CI will run pass locally (33 of them), and CI will run for the first time when the "
+            "code is pushed.",
+        ),
+    },
+    {
+        "title": "Stage 2 · Model the slope (weeks 1–2)",
+        "steps": [
+            (
+                4,
+                "Input file and validation",
+                "progress",
+                "Decide how a slope is written down in a file, then load and check it.",
+                [
+                    "<b>Format:</b> a YAML or JSON file with the ground surface as a line of [x, y] points, each "
+                    "soil once by name (unit weight, c′, φ′), and the layers from top to bottom. Each layer names "
+                    "its soil and gives the line of its lower boundary. The last layer has no lower boundary: it "
+                    "continues down indefinitely.",
+                    "<b>Why this format:</b> it follows how a cross-section is drawn from boring logs, one boundary "
+                    "per contact between soils. Describing each layer as a closed polygon was the alternative, but "
+                    "every shared edge would be typed twice, and a small mismatch would leave a gap or an overlap. "
+                    "Naming soils separately means a soil that appears in two layers is entered once.",
+                    "<b>Rules:</b> a point exactly on a boundary belongs to the soil below it. A layer may thin out "
+                    "to zero thickness (pinch out), but no boundary may cross the one above it.",
+                    "<b>Checks (pydantic):</b> the file is rejected if points are out of order, a boundary rises "
+                    "above the one above it or does not span the slope, a layer names a soil that is not defined, "
+                    "a strength is impossible (negative c′, φ′ of 90° or more, both zero), or a key is misspelled. "
+                    'Numbers must be numbers: "300" or true is an error rather than being read as 300 or 1.',
+                    f"Every problem is reported at once, one line each, naming where it is: for example "
+                    f"{code('soils.clay.cohesion: Input should be greater than or equal to 0')}.",
+                    f"Code: {code('src/slope/inputs.py')} (format and checks), {code('geometry.py')} (ground, "
+                    f"layers, the soil at any point) and {code('soils.py')}. Examples in {code('examples/')}; 33 "
+                    "automated tests.",
+                    "<b>Still to do:</b> accept other unit systems (SI) and convert them to the solver's US units; "
+                    "store the benchmark cases from step 2 in this format.",
+                ],
+            ),
+            (
+                5,
+                "Water and loads",
+                "planned",
+                "Give each slice base a pore pressure, and allow a load on the ground surface.",
+                [
+                    "Piezometric line: u = γ<sub>w</sub> · h<sub>w</sub> at each slice base, with γ<sub>w</sub> = "
+                    "62.4 pcf and h<sub>w</sub> the depth below the line.",
+                    "An r<sub>u</sub> option and a dry option.",
+                    "Optional surface surcharge (psf) over a range of x.",
+                    "Stated limits: no seepage analysis and no earthquake loads in version 1.",
+                ],
+            ),
+            (
+                6,
+                "Slice generator",
+                "planned",
+                "Given a circle (centre and radius), find where it meets the ground and cut the sliding mass into "
+                "slices.",
+                [
+                    "Intersect the circle with the ground using shapely.",
+                    "30 slices by default, with slice boundaries forced at every bend in the ground and the layer "
+                    "boundaries, so each slice base lies in one soil.",
+                    "Per slice: width b, base angle α, weight W summed layer by layer, base pore force, base soil.",
+                    "Reject circles that miss the slope or exit through the bottom of the model.",
+                ],
+            ),
+        ],
+        "checkpoint": (
+            "Checkpoint 2",
+            [
+                "Slices for each benchmark plot correctly over the layers",
+                "Sum of slice weights equals soil area × γ within 0.1%",
+                "Bad inputs fail with a readable message",
+            ],
+            "Where it stands: the input file already fails with readable messages; slices come in step 6.",
+        ),
+    },
+    {
+        "title": "Stage 3 · Build the solvers (weeks 2–3)",
+        "steps": [
+            (
+                7,
+                "Ordinary method first",
+                "planned",
+                "The ordinary method of slices: a closed-form factor of safety with no iteration.",
+                [
+                    "The baseline result, and the starting guess for Bishop.",
+                    "Test: the dry homogeneous slope in examples/homogeneous_dry.yaml against your own hand "
+                    "calculation, done separately from the code so that a shared mistake cannot hide.",
+                ],
+            ),
+            (
+                8,
+                "Bishop simplified",
+                "planned",
+                "Bishop's simplified method for one circle.",
+                [
+                    "F appears on both sides of the equation, so it is found by iteration starting from the ordinary "
+                    "method's F: tolerance 10<super>-4</super>, at most 100 iterations, and the number used is "
+                    "reported.",
+                    "Warn when m<sub>α</sub> drops below 0.2 on any slice.",
+                ],
+            ),
+            (
+                9,
+                "Spencer",
+                "planned",
+                "The factor of safety and interslice angle θ that satisfy both force and moment equilibrium.",
+                [
+                    "Find θ where the force and moment factors of safety match (scipy's root finders).",
+                    "Recover the interslice forces.",
+                    "Check that the line of thrust stays inside the slices, and flag it if it doesn't.",
+                ],
+            ),
+            (
+                10,
+                "Solver tests",
+                "planned",
+                "Tests that pin down the three methods.",
+                [
+                    "A φ = 0 slope matches Taylor's chart within 2%.",
+                    "Bishop ≥ ordinary method in typical cases; Spencer within about 2% of Bishop on circles.",
+                    "With φ = 0, the factor of safety scales linearly with c.",
+                    "The hand-calculation case from step 7, and Spencer at θ = 0 against Bishop (step 1's finding).",
+                ],
+            ),
+        ],
+        "checkpoint": (
+            "Checkpoint 3",
+            [
+                "All three methods run on every benchmark circle you give them",
+                "All tests pass in CI",
+                "Taylor's chart case within 2%",
+            ],
+            "Not started.",
+        ),
+    },
+    {
+        "title": "Stage 4 · Search, validate and chart (weeks 3–4)",
+        "steps": [
+            (
+                11,
+                "Critical surface search",
+                "planned",
+                "Find the circle with the lowest factor of safety.",
+                [
+                    "A grid of centres × radii, keeping the lowest factor of safety; then refine the best few with "
+                    "scipy.optimize (Nelder–Mead).",
+                    "Limits on the entry and exit points and a minimum slip depth, so sandy slopes don't return "
+                    "trivial shallow circles.",
+                    "Print the run time per case.",
+                ],
+            ),
+            (
+                12,
+                "Validate against benchmarks",
+                "planned",
+                "Run every benchmark case with each method and compare with the published values.",
+                [
+                    "A table of the published factor of safety, this solver's, and the percentage difference; the "
+                    "target is ±3%.",
+                    "Explain each outlier: slice count, search limits or method assumptions.",
+                    "Plot the factor of safety against the number of slices to show it has converged.",
+                ],
+            ),
+            (
+                13,
+                "Figures",
+                "planned",
+                "The figures for the README, the write-up and the post.",
+                [
+                    "Cross-section with the layers, water line, critical circle and slices.",
+                    "A contour map of the factor of safety over the grid of centres, and the convergence plot from "
+                    "step 12.",
+                    "One consistent style, US units on the axes, saved as PNG and SVG.",
+                ],
+            ),
+        ],
+        "checkpoint": (
+            "Checkpoint 4",
+            [
+                "Validation table complete",
+                "Every case within ±3% or explained in writing",
+                "Hero figure good enough for the top of the README",
+            ],
+            "Not started.",
+        ),
+    },
+    {
+        "title": "Stage 5 · Package and publish (weeks 4–5)",
+        "steps": [
+            (
+                14,
+                "Package it",
+                "planned",
+                "Make the solver usable from the command line and installable anywhere.",
+                [
+                    f"{code('slope run case.yaml')} prints a factor-of-safety table per method and saves the figures.",
+                    "An examples/ folder with the benchmark inputs.",
+                    "pip install from the repository works on a clean machine; tag and release v1.0.",
+                ],
+            ),
+            (
+                15,
+                "README",
+                "planned",
+                "Make the repository's front page explain the project to someone who lands on it cold.",
+                [
+                    "A one-line pitch and the hero figure; the validation table near the top.",
+                    "A quick start in three commands; features and limits; references; a demo notebook.",
+                ],
+            ),
+            (
+                16,
+                "Write-up and sharing",
+                "planned",
+                "Tell people about it.",
+                [
+                    "One page: the problem, the methods, the validation, and what Bishop and Spencer taught.",
+                    "A LinkedIn post with the hero figure, and a resume line with a number in it, such as "
+                    '"validated on 4 benchmarks within 2%".',
+                    "A list of version 2 ideas: non-circular surfaces, a seismic coefficient.",
+                ],
+            ),
+        ],
+        "checkpoint": (
+            "Checkpoint 5",
+            [
+                "A stranger can install and run an example from the README alone",
+                "v1.0 release is public",
+                "Write-up and post are live",
+            ],
+            "Not started.",
+        ),
+    },
+]
+
+
+# --- content -----------------------------------------------------------------
+
+
+def story() -> list:
+    all_steps = [st for stage in STAGES for st in stage["steps"]]
+    done = sum(1 for st in all_steps if st[2] == "done")
+    in_progress = sum(1 for st in all_steps if st[2] == "progress")
+    today = date.today()
+    s: list = []
+
+    # Cover
+    s += [
+        Spacer(1, 0.4 * inch),
+        P("Slope Stability Solver", "title"),
+        P("A guide to what the project does, why, and how it was built", "subtitle"),
+        P(
+            f"Status: stage 1 of 5 · {done} of {len(all_steps)} steps done, {in_progress} in progress · "
+            f"{today:%B} {today.day}, {today.year}",
+            "subtitle",
+        ),
+        P(f"Code: <link href='{REPO}' color='#257de0'>{REPO}</link>", "subtitle"),
+        Spacer(1, 0.25 * inch),
+        Image(str(FIG_SLOPE), width=6.4 * inch, height=6.4 * inch * 4.3 / 7.4),
+        P(
+            "The project's first example slope, read from examples/homogeneous_dry.yaml, with one trial slip circle "
+            "cut into ten slices. The circle is an illustration: the solver that will rate it is not built yet.",
+            "small",
+        ),
+        PageBreak(),
+    ]
+
+    # 1. Objective
+    s += [
+        P("1. What this project is for", "h1"),
+        P(
+            "Every embankment, levee, road cut and dam has to be checked for one question: could a block of soil "
+            "slide out of it? Geotechnical engineers answer with a <b>factor of safety</b>: how much stronger the "
+            "soil is than it needs to be to hold the slope up. A factor of 1.0 means the slope is on the verge of "
+            "failing; the US Army Corps of Engineers asks for 1.5 for long-term stability and 1.3 at the end of "
+            "construction."
+        ),
+        P(
+            "The standard way to compute it is <b>limit equilibrium with the method of slices</b>. Draw a trial "
+            "slip surface through the slope, cut the soil above it into vertical slices, and balance the forces on "
+            "each slice. Repeat for many surfaces: the one with the lowest factor of safety is the <b>critical slip "
+            "surface</b>, and its factor is the slope's. Commercial programs (Slide2, SLOPE/W) do this every day in "
+            "practice."
+        ),
+        P("This project builds that program from scratch in Python:"),
+        bullets(
+            [
+                "It reads a slope's shape, soil layers, groundwater and surface loads from a file.",
+                "It computes the factor of safety of a circular slip surface by three methods: the <b>ordinary "
+                "method</b>, the simplest; <b>Bishop's simplified method</b>, the most widely used; and "
+                "<b>Spencer's method</b>, which satisfies every equilibrium condition.",
+                "It searches automatically for the critical circle.",
+                "It is <b>validated against published benchmark problems</b>, with the comparison in a table.",
+                f"It runs from the command line: {code('slope run case.yaml')}.",
+            ]
+        ),
+        P("Who it is for", "h2"),
+        P(
+            "It is a portfolio project aimed at geotechnical engineering roles. The program itself is a means to an "
+            "end. What it shows is engineering judgment: knowing what each method assumes, testing the code against "
+            "hand calculations and published results, and stating clearly where it should not be trusted. That is "
+            "why validation is what reviewers care about most, and why the benchmark problems are chosen first, "
+            "before any solver code."
+        ),
+        P("What finished looks like", "h2"),
+        callout(
+            "Every benchmark case is within ±3% of its published factor of safety, or the difference is explained; "
+            "version 1.0 is released with the README, figures and command line; and a write-up is linked from the "
+            "resume and LinkedIn. The plan allows about 3–5 weeks at 15 hours a week, in five stages, each ending "
+            "in a checkpoint that must be true before moving on."
+        ),
+        PageBreak(),
+    ]
+
+    # 2. Key terms
+    s += [
+        P("2. Terms used in this guide", "h1"),
+        table(
+            [
+                ["Term", "Meaning"],
+                [
+                    "Factor of safety (F, FS)",
+                    "The available shear strength of the soil divided by the shear strength needed for equilibrium. "
+                    "The solver finds the one value of F that, applied to every slice, brings the whole sliding "
+                    "mass to the point of failure.",
+                ],
+                [
+                    "Limit equilibrium",
+                    "Analysing a slope as if it were just about to fail and asking what strength would be needed. "
+                    "It uses only statics, not how the soil deforms.",
+                ],
+                [
+                    "Slip surface",
+                    "The surface along which a block of soil would slide. Here it is always a circle, described "
+                    "by its centre and radius.",
+                ],
+                [
+                    "Critical slip surface",
+                    "The trial surface with the lowest factor of safety. Its factor is reported as the slope's.",
+                ],
+                [
+                    "Method of slices",
+                    "Dividing the soil above the slip surface into vertical slices so that each one rests on a "
+                    "short, nearly straight piece of the surface, in a single soil.",
+                ],
+                ["Toe, crest", "The bottom and top edges of the slope face."],
+                [
+                    "Unit weight (γ)",
+                    "Weight of soil per unit volume, in pounds per cubic foot (pcf). Typically 110–135 pcf.",
+                ],
+                [
+                    "Shear strength: c′, φ′",
+                    "Soil strength is described by the Mohr–Coulomb rule: strength = c′ + σ′ tan φ′. The effective "
+                    "cohesion c′ (psf) is strength that does not depend on confinement; the effective friction "
+                    "angle φ′ (degrees) is how much strength grows with the effective normal stress σ′.",
+                ],
+                [
+                    "Effective stress (σ′)",
+                    "The part of the stress carried by the soil grains: total stress minus pore pressure. Soil "
+                    "strength depends on effective stress, which is why groundwater matters so much.",
+                ],
+                [
+                    "Pore pressure (u)",
+                    "The pressure of the water in the soil's pores, in pounds per square foot (psf). It reduces the "
+                    "effective stress and so the strength.",
+                ],
+                [
+                    "Piezometric line",
+                    "A line on the cross-section giving the water pressure below it: at a depth "
+                    "h<sub>w</sub> below the line, u = γ<sub>w</sub> h<sub>w</sub>. For a simple water table it is "
+                    "the water table.",
+                ],
+                [
+                    "r<sub>u</sub> (pore pressure ratio)",
+                    "A shortcut for groundwater: pore pressure as a fixed "
+                    "fraction of the weight of soil above the point.",
+                ],
+                ["Surcharge", "A load on the ground surface, such as a stockpile or traffic, in psf."],
+                [
+                    "Interslice forces",
+                    "The forces neighbouring slices exert on each other. There are more unknowns than equations, so "
+                    "every method makes an assumption about them; that assumption is what distinguishes the methods.",
+                ],
+                [
+                    "Ordinary method (OMS)",
+                    "The ordinary method of slices, or Fellenius method: ignores interslice "
+                    "forces. Simple and usually conservative.",
+                ],
+                [
+                    "Bishop simplified",
+                    "Assumes interslice forces are horizontal. Satisfies vertical force equilibrium of each slice "
+                    "and moment equilibrium of the whole mass, but not horizontal force equilibrium.",
+                ],
+                [
+                    "Spencer",
+                    "Assumes all interslice forces are parallel, at one unknown angle θ. Satisfies force and moment "
+                    "equilibrium completely, so it solves for both F and θ.",
+                ],
+                [
+                    "Line of thrust",
+                    "The line joining the points where the interslice forces act. If it leaves the "
+                    "slices, the solution is not physically acceptable.",
+                ],
+                [
+                    "Taylor's chart",
+                    "A classic chart (Taylor, 1937) giving the factor of safety of simple slopes in "
+                    "one soil. A standard check for a solver.",
+                ],
+                ["Benchmark", "A published slope problem with a known factor of safety, used to check the solver."],
+                [
+                    "Validation",
+                    "Checking the program's answers against independent ones: a hand calculation and "
+                    "published benchmarks.",
+                ],
+                ["YAML, JSON", "Plain-text file formats for structured data. The slope is described in either."],
+                [
+                    "Unit test",
+                    "A short program that checks one piece of the code gives a known answer. pytest runs "
+                    "them all with one command.",
+                ],
+                [
+                    "Lint, ruff",
+                    "Automatic checks for style problems and likely bugs in the code; ruff does this and "
+                    "also formats the code.",
+                ],
+                [
+                    "CI (GitHub Actions)",
+                    "Continuous integration: GitHub runs the checks and tests automatically every time code is pushed.",
+                ],
+            ],
+            [1.75 * inch, 4.75 * inch],
+        ),
+        Spacer(1, 12),
+    ]
+
+    # 3. How it works
+    s += [
+        KeepTogether(
+            [
+                P("3. How the project works", "h1"),
+                P(
+                    "The solver is a short pipeline: each stage builds on the one before. The shaded box is built; "
+                    "the rest are planned."
+                ),
+                Spacer(1, 4),
+                pipeline_diagram(),
+            ]
+        ),
+        Spacer(1, 10),
+        KeepTogether(
+            table(
+                [
+                    ["Stage", "What happens", "Code", "Status"],
+                    [
+                        "Input",
+                        "Read the slope, its soils and layers from a YAML or JSON file and check them. Answer which "
+                        "soil lies at any point.",
+                        "slope/inputs.py<br/>slope/geometry.py<br/>slope/soils.py",
+                        "Built (step 4)",
+                    ],
+                    [
+                        "Water, loads",
+                        "Give every slice base a pore pressure, from a piezometric line or "
+                        "r<sub>u</sub>, and add any surcharge.",
+                        "–",
+                        "Step 5",
+                    ],
+                    [
+                        "Slices",
+                        "Intersect a trial circle with the ground and cut the sliding mass into slices with their "
+                        "width, base angle, weight, pore force and soil.",
+                        "slope/slices.py",
+                        "Step 6",
+                    ],
+                    [
+                        "Solve",
+                        "Factor of safety of one circle by the ordinary method, Bishop simplified and Spencer.",
+                        "slope/methods/",
+                        "Steps 7–10",
+                    ],
+                    [
+                        "Search",
+                        "Try many circles and refine the one with the lowest factor of safety.",
+                        "slope/search.py",
+                        "Step 11",
+                    ],
+                    [
+                        "Report",
+                        "The factor-of-safety table, the figures, and the command line that runs it all.",
+                        "slope/plot.py",
+                        "Steps 13–14",
+                    ],
+                ],
+                [0.85 * inch, 3.15 * inch, 1.45 * inch, 1.05 * inch],
+            )
+        ),
+        Spacer(1, 8),
+        P("What happens on one slice", "h2"),
+        slice_panel(),
+        P("The equations", "h2"),
+        P("Bishop simplified, summed over all slices:"),
+        P(
+            "F = Σ [ c′ b + (W − u b) tan φ′ ] / m<sub>α</sub>  ÷  Σ W sin α,"
+            "     where  m<sub>α</sub> = cos α + sin α tan φ′ / F",
+            "eq",
+        ),
+        P(
+            "F appears on both sides, so it is found by iteration. The ordinary method drops the interslice forces "
+            "and gives F directly. Spencer's method writes the net interslice force Q on each slice in terms of F "
+            "and θ, then requires that the forces balance (Σ Q = 0) and that the moments about the circle's centre "
+            "balance (Σ Q cos(α − θ) = 0). Two equations, two unknowns: F and θ. The full derivations and sign "
+            f"conventions are in {code('docs/theory.md')}."
+        ),
+        Spacer(1, 6),
+        KeepTogether(
+            [
+                P("The input file", "h2"),
+                P("A slope is written as its ground surface, its soils and its layers, top to bottom, in US units:"),
+                Paragraph(
+                    "name: Homogeneous dry slope<br/>"
+                    "units: US<br/>"
+                    "surface: [[0, 0], [20, 0], [60, 20], [100, 20]]&nbsp;&nbsp;# [x, y] in ft, left to right<br/>"
+                    "soils:<br/>"
+                    "&nbsp;&nbsp;Silty clay:<br/>"
+                    "&nbsp;&nbsp;&nbsp;&nbsp;unit_weight: 120&nbsp;&nbsp;&nbsp;# pcf<br/>"
+                    "&nbsp;&nbsp;&nbsp;&nbsp;cohesion: 200&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# c', psf<br/>"
+                    "&nbsp;&nbsp;&nbsp;&nbsp;friction_angle: 20&nbsp;# phi', degrees<br/>"
+                    "layers:<br/>"
+                    "&nbsp;&nbsp;- soil: Silty clay",
+                    S["code"],
+                ),
+                P(
+                    f"Every layer except the last also has a {code('bottom')}: the line of its lower boundary. "
+                    "examples/two_layer.json shows one. A mistake stops the load with one line per problem, naming "
+                    "where it is in the file."
+                ),
+            ]
+        ),
+        Spacer(1, 14),
+    ]
+
+    # 4. Steps
+    s += [
+        P("4. How it was built, step by step", "h1"),
+        P(
+            f"The project follows a {len(all_steps)}-step plan in five stages, worked in order. Each stage ends "
+            "with a gray checkpoint: a list of things that must be true before the next stage starts. Each step "
+            "below says what it involved, the decisions made and what turned up along the way; planned steps say "
+            "what they will involve. This guide is updated as each step is finished."
+        ),
+    ]
+    for stage in STAGES:
+        for i, (number, title, status, what, details) in enumerate(stage["steps"]):
+            block = step(number, title, status, what, details)
+            if i == 0:  # keep the stage heading on the same page as its first step
+                block[0] = KeepTogether([P(stage["title"], "stage"), block[0]])
+            s += block
+        s += checkpoint(*stage["checkpoint"])
+
+    # 5. Running it
+    s += [
+        KeepTogether(
+            [
+                P("5. Running it yourself", "h1"),
+                P("You need Python 3.11 or newer and Git."),
+                Paragraph(
+                    "git clone https://github.com/Piposaurio24/Stability-Slope-Solver.git<br/>"
+                    "cd Stability-Slope-Solver<br/>"
+                    "python -m venv .venv&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Windows, if python is not found: "
+                    "py -m venv .venv<br/>"
+                    ".venv\\Scripts\\activate&nbsp;&nbsp;&nbsp;&nbsp;# macOS/Linux: source .venv/bin/activate<br/>"
+                    'pip install -e ".[dev]"<br/><br/>'
+                    "pytest&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+                    "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# run the tests<br/>"
+                    "ruff check .&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+                    "&nbsp;# check the code<br/>"
+                    "python docs/build_guide.py&nbsp;# rebuild this guide",
+                    S["code"],
+                ),
+            ]
+        ),
+        KeepTogether(
+            [
+                P("For now the program loads and checks a slope. In Python:"),
+                Paragraph(
+                    "from slope import load_model<br/>"
+                    'm = load_model("examples/homogeneous_dry.yaml")<br/>'
+                    "m.ground_elevation(40)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+                    "# 10.0 ft, halfway up the slope face<br/>"
+                    "m.soil_at(40, 5).name&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 'Silty clay'",
+                    S["code"],
+                ),
+            ]
+        ),
+        KeepTogether(
+            [
+                P("Project layout", "h2"),
+                table(
+                    [
+                        ["Path", "Contents"],
+                        [
+                            "src/slope/",
+                            "The package: soils, geometry, inputs (file format and checks), slices, methods/ (oms, "
+                            "bishop, spencer), search, plot. Modules for later steps are placeholders.",
+                        ],
+                        ["examples/", "Example slopes: homogeneous_dry.yaml, two_layer.json"],
+                        ["tests/", "Automated tests (pytest)"],
+                        ["docs/", "theory.md (the equations), this guide and the script that builds it"],
+                        [".github/workflows/", "CI: ruff and pytest on every push and pull request"],
+                        ["pyproject.toml", "Package definition, dependencies and ruff settings"],
+                        [
+                            "LICENSE, CONTRIBUTING.md",
+                            "MIT license; how to set up and what to check before a pull request",
+                        ],
+                    ],
+                    [1.75 * inch, 4.75 * inch],
+                ),
+            ]
+        ),
+        Spacer(1, 18),
+    ]
+
+    # 6. Limits
+    s += [
+        P("6. Known limitations", "h1"),
+        P("These are deliberate limits of version 1; the final README will repeat them."),
+        bullets(
+            [
+                "<b>Two dimensions.</b> A slope is analysed as one cross-section, as if it were infinitely long. "
+                "Real slides are three-dimensional, and 2D analysis is usually somewhat conservative.",
+                "<b>Circular slip surfaces only.</b> Slides along a weak thin layer follow non-circular surfaces, "
+                "which this solver will not find; its factor of safety can then be too high.",
+                "<b>Limit equilibrium.</b> It finds the factor of safety, not how far the slope moves. One factor "
+                "of safety applies to every slice.",
+                "<b>Drained strength by default.</b> Soils are described by c′ and φ′. A short-term undrained "
+                "analysis can still be run by entering the undrained strength as c with φ = 0 and no pore "
+                "pressure.",
+                "<b>Water is given, not computed.</b> Pore pressure comes from a piezometric line or "
+                "r<sub>u</sub>; there is no seepage analysis.",
+                "<b>Not included:</b> earthquake loads, reinforcement and anchors, and tension cracks. Non-circular "
+                "surfaces and a seismic coefficient are listed as version 2 ideas.",
+                "<b>US units</b> (ft, pcf, psf, degrees) inside the solver.",
+                "<b>Not a design tool.</b> It is a portfolio project. Designs need checked commercial software and "
+                "an engineer's judgment.",
+            ]
+        ),
+        Spacer(1, 6),
+        KeepTogether(
+            [
+                P("7. References", "h1"),
+                bullets(
+                    [
+                        "Duncan, J. M., Wright, S. G. and Brandon, T. L. (2014). "
+                        "<i>Soil Strength and Slope Stability</i>, "
+                        "2nd ed. Wiley. The main reference for this project.",
+                        "US Army Corps of Engineers (2003). <i>Slope Stability</i>. Engineer Manual EM 1110-2-1902.",
+                        "Bishop, A. W. (1955). The use of the slip circle in the stability analysis of slopes. "
+                        "<i>Géotechnique</i>, 5(1), 7–17.",
+                        "Spencer, E. (1967). A method of analysis of the stability of embankments assuming parallel "
+                        "inter-slice forces. <i>Géotechnique</i>, 17(1), 11–26.",
+                        "Taylor, D. W. (1937). Stability of earth slopes. <i>Journal of the Boston Society of Civil "
+                        "Engineers</i>, 24(3), 197–246.",
+                        "Whitman, R. V. and Bailey, W. A. (1967). Use of computers for slope stability analysis. "
+                        "<i>Journal of the Soil Mechanics and Foundations Division</i>, ASCE, 93(SM4), 475–498.",
+                    ]
+                ),
+            ]
+        ),
+    ]
+    return s
+
+
+def main() -> None:
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    draw_slope_figure()
+    draw_slice_figure()
+    doc = SimpleDocTemplate(
+        str(OUT),
+        pagesize=letter,
+        leftMargin=inch,
+        rightMargin=inch,
+        topMargin=0.9 * inch,
+        bottomMargin=0.9 * inch,
+        title="Slope Stability Solver: project guide",
+        author="Slope Stability Solver project",
+        subject="How the project works and how it was built",
+    )
+    doc.build(story(), onFirstPage=_footer, onLaterPages=_footer)
+    print(f"Wrote {OUT.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

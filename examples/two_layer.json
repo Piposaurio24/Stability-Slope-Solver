@@ -1,0 +1,13 @@
+{
+  "name": "Two-layer slope",
+  "units": "US",
+  "surface": [[0, 10], [20, 10], [60, 30], [100, 30]],
+  "soils": {
+    "Soft clay": {"unit_weight": 115, "cohesion": 250, "friction_angle": 12},
+    "Dense sand": {"unit_weight": 125, "cohesion": 0, "friction_angle": 34}
+  },
+  "layers": [
+    {"soil": "Soft clay", "bottom": [[0, 5], [100, 5]]},
+    {"soil": "Dense sand"}
+  ]
+}

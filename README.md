@@ -1,0 +1,82 @@
+# Slope Stability Solver
+
+[![tests](https://github.com/Piposaurio24/Stability-Slope-Solver/actions/workflows/tests.yml/badge.svg)](https://github.com/Piposaurio24/Stability-Slope-Solver/actions/workflows/tests.yml)
+
+A 2D limit-equilibrium slope stability program in Python. It computes the factor of safety of a slope by the **ordinary method of slices**, **Bishop's simplified method** and **Spencer's method**, searches automatically for the critical circular slip surface, and is validated against published benchmark problems.
+
+> Work in progress. The validation table will go here once the solver is finished.
+
+The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explains what the project is for, the terms it uses, how it works and how it was built, step by step. Rebuild it with `python docs/build_guide.py`.
+
+## Status
+
+**Stage 1 · Theory, benchmarks and repo**
+- [ ] 1. Refresh the theory: notes and assumptions table in [docs/theory.md](docs/theory.md); hand derivation still to add
+- [ ] 2. Pick the benchmark cases
+- [x] 3. Set up the repo
+
+**Stage 2 · Model the slope**
+- [ ] 4. Input file and validation: format and checks done; unit conversion and benchmark inputs to come
+- [ ] 5. Water and loads
+- [ ] 6. Slice generator
+
+**Stage 3 · Build the solvers**
+- [ ] 7. Ordinary method
+- [ ] 8. Bishop simplified
+- [ ] 9. Spencer
+- [ ] 10. Solver tests
+
+**Stage 4 · Search, validate and chart**
+- [ ] 11. Critical surface search
+- [ ] 12. Validate against benchmarks
+- [ ] 13. Figures
+
+**Stage 5 · Package and publish**
+- [ ] 14. Package it
+- [ ] 15. README
+- [ ] 16. Write-up and sharing
+
+## Input format
+
+A slope is described in a YAML or JSON file in US units (ft, pcf, psf, degrees): the ground surface as a line of points, each soil once by name, then the layers from top to bottom with the line of each one's lower boundary. See [examples/](examples/) and the docstring in [src/slope/inputs.py](src/slope/inputs.py).
+
+```yaml
+name: Homogeneous dry slope
+surface: [[0, 0], [20, 0], [60, 20], [100, 20]]   # [x, y] ft
+soils:
+  Silty clay:
+    unit_weight: 120     # pcf
+    cohesion: 200        # c', psf
+    friction_angle: 20   # phi', degrees
+layers:
+  - soil: Silty clay     # the last layer has no bottom
+```
+
+A mistake in the file stops the load with one line per problem, for example `soils.clay.cohesion: Input should be greater than or equal to 0`.
+
+## Setup
+
+```bash
+git clone https://github.com/Piposaurio24/Stability-Slope-Solver.git
+cd Stability-Slope-Solver
+python -m venv .venv            # Windows, if `python` is not found: py -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+```
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/slope/` | The package: `soils`, `geometry`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `plot`. Modules for later steps are placeholders. |
+| `examples/` | Example input files |
+| `tests/` | pytest tests |
+| `docs/` | Theory notes, the project guide and the script that builds it |
+| `.github/workflows/` | CI: ruff and pytest on every push |
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run before a pull request.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

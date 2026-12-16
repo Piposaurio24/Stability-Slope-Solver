@@ -1,0 +1,16 @@
+# A 20 ft high, 2H:1V slope in one soil, no water.
+# The baseline case for the step 7 hand calculation.
+name: Homogeneous dry slope
+units: US
+surface:          # [x, y] ft, left to right: toe on the left, crest on the right
+  - [0, 0]
+  - [20, 0]       # toe
+  - [60, 20]      # crest
+  - [100, 20]
+soils:
+  Silty clay:
+    unit_weight: 120     # pcf
+    cohesion: 200        # c', psf
+    friction_angle: 20   # phi', degrees
+layers:
+  - soil: Silty clay

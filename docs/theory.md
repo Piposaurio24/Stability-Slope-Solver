@@ -1,0 +1,118 @@
+# Method of slices: theory notes
+
+The formulas this solver implements, in one place. Check each against Duncan, Wright & Brandon, *Soil Strength and Slope Stability* (2nd ed., ch. 6–7) before relying on it. Sign conventions differ between sources, and that is where most bugs come from. Step numbers refer to the project plan.
+
+## Notation (US units)
+
+For slice *i* of a circular slip surface with radius *R*:
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| b | slice width | ft |
+| α | base inclination from horizontal, positive where the base rises in the direction away from the toe (the part of the slip surface under the crest) | deg |
+| l = b / cos α | base length | ft |
+| W = Σ γₖ hₖ b | slice weight, summed over the layers the slice passes through (plus any surcharge q·b) | lb/ft |
+| u | pore pressure at the middle of the base | psf |
+| c′, φ′ | effective cohesion and friction angle of the soil at the base | psf, deg |
+| N′ | effective normal force on the base | lb/ft |
+| F | factor of safety, the same for every slice | – |
+
+Factor of safety: the number the strength is divided by to bring the slope to limit equilibrium. The mobilized shear on each base is
+
+  S = (c′ l + N′ tan φ′) / F
+
+**Target values** (USACE EM 1110-2-1902): F ≥ 1.5 for long-term steady seepage, F ≥ 1.3 at the end of construction.
+
+## Assumptions table: which equilibrium each method satisfies
+
+| Method | Force | Moment | Interslice forces assumed | In this solver |
+|---|---|---|---|---|
+| Ordinary (Fellenius) | no | yes (overall) | ignored | step 7 |
+| Bishop simplified | vertical only | yes (overall) | horizontal, no shear | step 8 |
+| Janbu simplified | yes | no | horizontal, no shear | check only |
+| Spencer | yes | yes | parallel, all at one angle θ | step 9 |
+
+Ordinary, Bishop and Spencer take moments about the circle's centre, so they need a circular surface (Spencer also works for other shapes with a general moment point). This project uses circles.
+
+## Your hand derivation (step 1)
+
+Step 1 asks for Bishop's equation derived by hand once, and Checkpoint 1 asks for it here. Write it out below: the free-body diagram of one slice, vertical equilibrium to get N′, then moment equilibrium about the centre. It should land on the equation in the Bishop section.
+
+> *To be written.*
+
+## Ordinary method of slices (step 7)
+
+  F = Σ [c′ l + (W cos α − u l) tan φ′] / Σ W sin α
+
+Closed form, no iteration. In this solver it is the baseline and the starting guess for Bishop. It is usually conservative: Bishop's F is normally equal or higher, which makes a useful test (step 10).
+
+With high pore pressures, N′ = W cos α − u l can go negative. A better form for effective stress computes N′ = (W − u b) cos α; the textbook discusses both.
+
+## Bishop simplified (step 8)
+
+Vertical equilibrium of each slice, horizontal interslice forces, and overall moment equilibrium about the centre give:
+
+  F = Σ { [c′ b + (W − u b) tan φ′] / m_α } / Σ W sin α
+
+  m_α = cos α + (sin α tan φ′) / F
+
+F appears on both sides. Iterate: start from the ordinary-method F, compute the right-hand side, and repeat until |F_new − F_old| < 1e-4, stopping after 100 iterations. Report how many it took; it normally converges in a few.
+
+Watch m_α: where it gets small (below about 0.2, Whitman & Bailey 1967), usually at the toe where α is steeply negative, N′ blows up and F is unreliable. Warn rather than hide it.
+
+## Janbu simplified (check only)
+
+Force equilibrium with horizontal interslice forces:
+
+  F₀ = Σ { [c′ b + (W − u b) tan φ′] / (cos α · m_α) } / Σ W tan α
+
+  F = f₀ F₀
+
+The correction factor f₀ (about 1.0 to 1.13) depends on the depth-to-length ratio of the slip surface and the soil type, read from Janbu's chart. Not a method in this solver, but F₀ is a check on Spencer (below).
+
+## Spencer (step 9)
+
+The interslice resultant Q acts at one angle θ for every slice. Equilibrium of a slice, normal and parallel to its base, gives
+
+  Q = [ c′ l / F + (W cos α − u l) tan φ′ / F − W sin α ] / [ cos(α − θ) · (1 + tan(α − θ) tan φ′ / F) ]
+
+Q is the net interslice force on the slice (the difference between its two sides), which is why the sums below must be zero over the whole mass.
+
+- **Force equilibrium:** Σ Q = 0 (horizontal and vertical reduce to the same equation because θ is constant)
+- **Moment equilibrium about the centre:** Σ Q cos(α − θ) = 0
+
+Solution procedure:
+
+1. For each trial θ, solve Σ Q = 0 for F, giving F_f(θ), and solve Σ Q cos(α − θ) = 0 for F, giving F_m(θ). Each is a one-variable root find (`scipy.optimize.brentq`).
+2. F_m changes little with θ; F_f changes a lot. Find the θ where F_f(θ) = F_m(θ), with another root find. That F and θ are Spencer's answer.
+3. Recover the interslice forces by adding up Q from the toe, and check that the line of thrust (where they act) stays inside the slices. Flag it if it doesn't: the solution is then not physically acceptable.
+
+Two checks for free, worth turning into unit tests. The algebra was checked by hand:
+
+- F_m(θ = 0) equals Bishop simplified.
+- F_f(θ = 0) equals Janbu simplified uncorrected (F₀).
+
+On circular surfaces, Spencer and Bishop usually agree within about 2%.
+
+## Tests from theory (step 10)
+
+- **Taylor's chart:** for a homogeneous slope with φ = 0, Taylor's stability number m = c / (F γ H) depends only on the slope angle (and the depth to a firm base), so F = c / (m γ H). Read m from the chart; the solver should match within 2%.
+- **Linearity:** with φ = 0, every term is proportional to c, so doubling c doubles F.
+- **Ordering:** Bishop ≥ ordinary method in typical cases; Spencer within about 2% of Bishop.
+
+## Pore pressure and loads (step 5)
+
+- **Piezometric line:** u = γ_w · h_w at each slice base, where h_w is the vertical depth of the base below the line; γ_w = 62.4 pcf. (A refinement multiplies by cos² β, β being the slope of the line; the simple form is slightly conservative.)
+- **rᵤ:** u = rᵤ · (W / b), the pore pressure as a fixed fraction of the vertical overburden stress. Quick, crude, and common in textbook examples, which makes it useful for validation.
+- **Dry:** u = 0.
+- **Surface surcharge:** a vertical load q (psf) over a range of x adds q · b to the weight of each slice under it. It acts on the same vertical line as the slice weight, so the moment equations take it unchanged.
+
+No seepage analysis and no seismic loads in version 1.
+
+## Critical surface search (step 11)
+
+F depends on the circle (centre x, centre y, radius). The critical circle is the one with the lowest F. Search a grid of centres, and for each centre a range of radii, then refine the best few with `scipy.optimize.minimize` (Nelder–Mead copes with a surface that is not smooth).
+
+Limit where circles may enter and exit the ground and set a minimum slip depth. Otherwise, in sandy soils (c′ = 0) the search runs to vanishingly shallow circles whose F tends to the infinite-slope value tan φ′ / tan β. That is a real answer but not a useful one.
+
+Plot F over the grid of centres (step 13): if the minimum lies on the grid's edge, widen the grid.
