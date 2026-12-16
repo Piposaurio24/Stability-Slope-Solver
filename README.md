@@ -21,7 +21,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 - [x] 6. Slice generator
 
 **Stage 3 · Build the solvers**
-- [ ] 7. Ordinary method
+- [ ] 7. Ordinary method: written and checked against Fredlund & Krahn; hand calculation still to compare
 - [ ] 8. Bishop simplified
 - [ ] 9. Spencer
 - [ ] 10. Solver tests
@@ -77,15 +77,18 @@ pip install -e ".[dev]"
 pytest
 ```
 
-For now the program loads a slope and cuts a trial circle into slices; the solvers come next.
+For now the program loads a slope, cuts a trial circle into slices and finds its factor of safety by the ordinary method; Bishop and Spencer come next.
 
 ```python
-from slope import Circle, load_model, slice_circle
+from slope import Circle, load_model, ordinary_method, slice_circle
 from slope.plot import plot_cross_section
 
 m = load_model("validation/cases/fredlund_krahn_1977.yaml")
 s = slice_circle(m, Circle(xc=120, yc=90, radius=80))  # 30 slices by default
 s.weight.sum()  # 257,479 lb/ft
+r = ordinary_method(s)
+r.fs  # 1.927 (Fredlund & Krahn: 1.928)
+print(r.table())  # the calculation slice by slice
 plot_cross_section(m, s)
 ```
 

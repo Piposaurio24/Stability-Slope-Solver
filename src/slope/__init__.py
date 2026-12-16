@@ -12,7 +12,7 @@ Modules:
     loads      Surface surcharges (step 5)
     inputs     Input file schema, checks and loader (step 4)
     slices     Slip circle, cut into slices (step 6)
-    methods/   Ordinary method, Bishop simplified, Spencer (steps 7-9)
+    methods/   Ordinary method (step 7); Bishop simplified, Spencer (steps 8-9)
     search     Critical slip surface search (step 11)
     plot       Figures (step 13)
 """
@@ -20,6 +20,7 @@ Modules:
 from .geometry import Layer, SlopeModel
 from .inputs import ModelError, load_model, model_from_dict
 from .loads import Surcharge
+from .methods import OrdinaryResult, ordinary_method
 from .slices import Circle, SliceError, Slices, slice_circle
 from .soils import Soil
 from .water import Water
@@ -28,6 +29,7 @@ __all__ = [
     "Circle",
     "Layer",
     "ModelError",
+    "OrdinaryResult",
     "SliceError",
     "Slices",
     "SlopeModel",
@@ -36,6 +38,7 @@ __all__ = [
     "Water",
     "load_model",
     "model_from_dict",
+    "ordinary_method",
     "slice_circle",
 ]
 __version__ = "0.1.0"

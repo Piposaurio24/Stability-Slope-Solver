@@ -42,9 +42,9 @@ cases:
       morgenstern_price: 1.764
     other_software:
       slide: {ordinary: 1.687, bishop: 1.763, spencer: 1.760, morgenstern_price: 1.760}
-    # Note the ordinary method: FK77 1.607, Slide 1.687. Likely a different
-    # form of N' under pore pressure (see docs/theory.md, ordinary method);
-    # confirm when step 7 runs this case.
+    # The ordinary method: FK77 1.607, Slide 1.687. Confirmed in step 7: FK77
+    # use N' = W cos(a) - u l (solver 1.605), Slide N' = (W - u b) cos(a)
+    # (solver form="effective_weight", 1.684). See docs/theory.md.
 
   - id: fk77_water_table
     model: cases/fredlund_krahn_1977.yaml

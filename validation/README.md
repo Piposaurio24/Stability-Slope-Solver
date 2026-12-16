@@ -20,7 +20,10 @@ Fredlund & Krahn give a factor of safety per method on one fixed circle, so thos
 ## Open items
 
 - **Fredlund & Krahn water table.** Neither verification manual prints the piezometric line's coordinates. Digitize them from the original paper (doi:10.1139/t77-045), then fill in `piezometric_line`.
-- **Ordinary method under pore pressure.** For `fk77_ru`, Fredlund & Krahn's 1.607 and Slide's 1.687 differ by 5%, likely because they compute N′ differently. Step 7 can confirm this by running both forms.
+
+## Settled
+
+- **Ordinary method under pore pressure** (step 7). For `fk77_ru`, Fredlund & Krahn's 1.607 and Slide's 1.687 differ by 5% because they compute N′ differently: N′ = W cos α − u l gives 1.605, N′ = (W − u b) cos α gives 1.684. The solver offers both and defaults to the first, Fredlund & Krahn's, which is the reference value. See [docs/theory.md](../docs/theory.md).
 
 ## Candidates not used yet
 

@@ -688,12 +688,25 @@ STAGES = [
             (
                 7,
                 "Ordinary method first",
-                "planned",
+                "progress",
                 "The ordinary method of slices: a closed-form factor of safety with no iteration.",
                 [
                     "The baseline result, and the starting guess for Bishop.",
-                    "Test: the dry homogeneous slope in examples/homogeneous_dry.yaml against your own hand "
-                    "calculation, done separately from the code so that a shared mistake cannot hide.",
+                    "<b>Built:</b> ordinary_method(slices) in slope/methods/oms.py. It returns F, the normal force "
+                    "on each base, the two sums, warnings, and a slice-by-slice table laid out like a hand "
+                    "calculation.",
+                    "<b>Two forms under pore pressure.</b> N′ = W cos α − u l (the textbook form, the default) or "
+                    "N′ = (W − u b) cos α. They agree when dry. On Fredlund and Krahn's circle with r<sub>u</sub> = "
+                    "0.25 they give 1.605 and 1.684, against Fredlund and Krahn's 1.607 and Slide's 1.687: the 5% "
+                    "gap between the two published values, explained. Negative N′ is kept and reported, not hidden.",
+                    "<b>Checked:</b> Fredlund and Krahn dry, 1.927 against 1.928. With φ = 0 it matches the exact "
+                    "circle answer to 10<super>-5</super>; a cohesionless slope on a very flat circle gives the "
+                    "infinite-slope value tan φ′ / tan β; mirroring the slope changes nothing.",
+                    "<b>Still to do:</b> the hand calculation on the dry homogeneous slope in "
+                    "examples/homogeneous_dry.yaml, done separately from the code so that a shared mistake cannot "
+                    "hide: the circle through the toe with centre (24, 48) ft, five slices with edges at x = 20, 30, "
+                    "40, 50, 60 and 63.19 ft. The solver gives 1.693 for those slices; the test is waiting for the "
+                    "hand value.",
                 ],
             ),
             (
@@ -868,7 +881,8 @@ def story() -> list:
         Image(str(FIG_SLOPE), width=6.4 * inch, height=6.4 * inch * 4.3 / 7.4),
         P(
             "The project's first example slope, read from examples/homogeneous_dry.yaml, with one trial slip circle "
-            "cut into slices by the program (step 6). Its factor of safety comes once the solvers are built.",
+            "cut into slices by the program (step 6). Its factor of safety by the ordinary method (step 7) is 1.685; "
+            "Bishop and Spencer come next.",
             "small",
         ),
         PageBreak(),
@@ -1085,7 +1099,7 @@ def story() -> list:
                         "Solve",
                         "Factor of safety of one circle by the ordinary method, Bishop simplified and Spencer.",
                         "slope/methods/",
-                        "Steps 7–10",
+                        "Step 7 built; steps 8–10 planned",
                     ],
                     [
                         "Search",
@@ -1219,15 +1233,21 @@ def story() -> list:
         ),
         KeepTogether(
             [
-                P("For now the program loads a slope and cuts a trial circle into slices. In Python:"),
+                P(
+                    "For now the program loads a slope, cuts a trial circle into slices and finds its factor of "
+                    "safety by the ordinary method. In Python:"
+                ),
                 Paragraph(
-                    "from slope import Circle, load_model, slice_circle<br/>"
+                    "from slope import Circle, load_model, ordinary_method, slice_circle<br/>"
                     "from slope.plot import plot_cross_section<br/>"
                     "<br/>"
                     'm = load_model("validation/cases/fredlund_krahn_1977.yaml")<br/>'
                     "s = slice_circle(m, Circle(xc=120, yc=90, radius=80))<br/>"
                     "s.n" + "&nbsp;" * 23 + "# 30 slices<br/>"
                     "s.weight.sum()" + "&nbsp;" * 12 + "# 257,479 lb/ft<br/>"
+                    "r = ordinary_method(s)<br/>"
+                    "r.fs" + "&nbsp;" * 22 + "# 1.927 (Fredlund and Krahn: 1.928)<br/>"
+                    "print(r.table())" + "&nbsp;" * 10 + "# the calculation slice by slice<br/>"
                     "plot_cross_section(m, s)&nbsp;&nbsp;# the slope and its slices<br/>"
                     "<br/>"
                     'w = load_model("examples/water_and_surcharge.yaml")<br/>'

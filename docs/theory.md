@@ -43,11 +43,20 @@ Step 1 asks for Bishop's equation derived by hand once, and Checkpoint 1 asks fo
 
 ## Ordinary method of slices (step 7)
 
-  F = Σ [c′ l + (W cos α − u l) tan φ′] / Σ W sin α
+  F = Σ [c′ l + N′ tan φ′] / Σ W sin α
 
-Closed form, no iteration. In this solver it is the baseline and the starting guess for Bishop. It is usually conservative: Bishop's F is normally equal or higher, which makes a useful test (step 10).
+Closed form, no iteration. In this solver it is the baseline and the starting guess for Bishop. It is usually conservative: Bishop's F is normally equal or higher, which makes a useful test (step 10). W here includes the surcharge Q.
 
-With high pore pressures, N′ = W cos α − u l can go negative. A better form for effective stress computes N′ = (W − u b) cos α; the textbook discusses both.
+It drops the interslice forces and resolves each slice's weight normal to its base. With pore pressure there are two ways to do that, and they give different answers (`ordinary_method(slices, form=...)`, `src/slope/methods/oms.py`):
+
+- **`fellenius`** (default): N′ = W cos α − u l. The textbook form, and the one Fredlund & Krahn (1977) used.
+- **`effective_weight`**: N′ = (W − u b) cos α. The pore force u b is taken off the weight before resolving, which is what Slide does. Since u l = u b / cos α, the two differ by u b (1/cos α − cos α): nothing on a flat base, more and more as the base steepens.
+
+When dry they are identical. On the Fredlund & Krahn circle with rᵤ = 0.25 the first gives 1.605 against their 1.607, the second 1.684 against Slide's 1.687, which explains the 5% gap between the two published values. The `fellenius` form is the more conservative; with rᵤ loading it reduces to N′ = W (cos α − rᵤ / cos α), negative wherever cos² α < rᵤ. Negative N′ is kept, not set to zero, and reported as a warning.
+
+With φ = 0 the method is exact for a circle (no interslice force can change the moment of a pure-cohesion base), F = c R L_arc / (moment of the weight about the centre); the tests check this. For a cohesionless dry slope on a very flat circle it gives the infinite-slope value tan φ′ / tan β.
+
+**Your hand calculation (step 7).** Do it on the dry homogeneous slope in `examples/homogeneous_dry.yaml` (20 ft high, 2H:1V, γ = 120 pcf, c′ = 200 psf, φ′ = 20°), on the circle through the toe (20, 0) with centre (24, 48), so R = √(4² + 48²) = 48.17 ft, in five slices with edges at x = 20, 30, 40, 50, 60 and 63.19 ft (where the circle comes out on the crest). Work it by hand or in a spreadsheet, without the code, so that a mistake shared by both cannot hide. `ordinary_method(slice_circle(model, circle, 5)).table()` then prints the solver's numbers slice by slice for comparison (F = 1.693 with these five slices; 1.685 with 30). Weights from trapezoids with chord bases will differ slightly from the solver's exact arc areas, so agree to about 2%. Put your F in `HAND_CALCULATION_FS` in `tests/test_ordinary.py` and its test runs.
 
 ## Bishop simplified (step 8)
 
