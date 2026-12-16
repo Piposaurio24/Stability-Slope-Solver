@@ -579,16 +579,36 @@ STAGES = [
             (
                 5,
                 "Water and loads",
-                "planned",
+                "done",
                 "Give each slice base a pore pressure, and allow a load on the ground surface.",
                 [
-                    "Piezometric line: u = γ<sub>w</sub> · h<sub>w</sub> at each slice base, with γ<sub>w</sub> = "
-                    "62.4 pcf and h<sub>w</sub> the depth below the line.",
-                    "An r<sub>u</sub> option and a dry option.",
-                    "Optional surface surcharge (psf) over a range of x.",
+                    f"<b>Format:</b> an optional {code('water')} block holds either a {code('piezometric_line')} "
+                    f"or an {code('ru')} value; leaving it out means a dry slope. An optional {code('loads')} list "
+                    f"gives each surcharge as a pressure and the range of x it covers, for example "
+                    f"{code('surcharge: 400')} over {code('x: [70, 90]')}.",
+                    "<b>Piezometric line:</b> u = γ<sub>w</sub> · h<sub>w</sub>, with h<sub>w</sub> the height of "
+                    "the line above the point. Above the line u = 0: suction is ignored, which is conservative.",
+                    "<b>r<sub>u</sub>:</b> u = r<sub>u</sub> · σ<sub>v</sub>, with σ<sub>v</sub> the weight of soil "
+                    "above the point, added up layer by layer. Surcharges are left out, matching the usual "
+                    "definition r<sub>u</sub> = u / γh.",
+                    "<b>γ<sub>w</sub> follows the file's units:</b> 62.4 pcf in a US file and 9.81 kN/m³ (62.45 "
+                    "pcf) in an SI file, as the SI benchmarks use. A file may give its own value.",
+                    "<b>Ponded water is rejected.</b> A piezometric line that rises above the ground means water "
+                    "standing on the slope, which would also push on the slope face. Version 1 does not model that "
+                    "force, so the file fails with a message rather than giving a wrong factor of safety.",
+                    "<b>Surcharge:</b> uniform and vertical. The force on a slice is the pressure times the part of "
+                    "the slice's width that is loaded, so a load edge inside a slice is handled exactly.",
+                    f"<b>For step 6:</b> the model now answers {code('pore_pressure(x, y)')}, "
+                    f"{code('vertical_stress(x, y)')} and {code('surcharge_force(a, b)')}, and "
+                    f"{code('breakpoints()')} lists every x where the ground, a layer boundary, the water line or "
+                    "a load changes, so slice edges can be placed there.",
+                    f"Code: {code('src/slope/water.py')}, {code('loads.py')}, and additions to "
+                    f"{code('geometry.py')} and {code('inputs.py')}. New example "
+                    f"{code('examples/water_and_surcharge.yaml')}; 65 automated tests in all.",
+                    f"<b>Benchmarks:</b> each case's water condition in {code('validation/benchmarks.yaml')} is "
+                    "now written in this format, and a test checks it loads. The Fredlund and Krahn water-table "
+                    "case still waits for its line to be digitized from the paper.",
                     "Stated limits: no seepage analysis and no earthquake loads in version 1.",
-                    "Take γ<sub>w</sub> from the file's unit system: the SI benchmarks use 9.81 kN/m³, which is "
-                    "62.45 pcf, not 62.4.",
                 ],
             ),
             (
@@ -615,7 +635,7 @@ STAGES = [
                 "Sum of slice weights equals soil area × γ within 0.1%",
                 "Bad inputs fail with a readable message",
             ],
-            "Where it stands: the input file already fails with readable messages; slices come in step 6.",
+            "Where it stands: the input file, water and loads fail with readable messages; slices come in step 6.",
         ),
     },
     {
@@ -795,7 +815,7 @@ def story() -> list:
         P("Slope Stability Solver", "title"),
         P("A guide to what the project does, why, and how it was built", "subtitle"),
         P(
-            f"Status: stage 1 of 5 · {done} of {len(all_steps)} steps done, {in_progress} in progress · "
+            f"Status: stages 1 and 2 of 5 · {done} of {len(all_steps)} steps done, {in_progress} in progress · "
             f"{today:%B} {today.day}, {today.year}",
             "subtitle",
         ),
@@ -1005,10 +1025,10 @@ def story() -> list:
                     ],
                     [
                         "Water, loads",
-                        "Give every slice base a pore pressure, from a piezometric line or "
-                        "r<sub>u</sub>, and add any surcharge.",
-                        "–",
-                        "Step 5",
+                        "Give any point a pore pressure, from a piezometric line or r<sub>u</sub>, and any strip "
+                        "of ground its surcharge.",
+                        "slope/water.py<br/>slope/loads.py",
+                        "Built (step 5)",
                     ],
                     [
                         "Slices",
@@ -1079,9 +1099,20 @@ def story() -> list:
                 ),
                 P(
                     f"Every layer except the last also has a {code('bottom')}: the line of its lower boundary. "
-                    "examples/two_layer.json shows one. A mistake stops the load with one line per problem, naming "
-                    "where it is in the file."
+                    "examples/two_layer.json shows one. Groundwater and surface loads are optional blocks:"
                 ),
+                Paragraph(
+                    "water:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+                    "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# leave out for a dry slope<br/>"
+                    "&nbsp;&nbsp;piezometric_line: [[0, 0], [20, 0], [60, 12], [100, 14]]&nbsp;&nbsp;# or: ru: 0.25"
+                    "<br/>"
+                    "loads:<br/>"
+                    "&nbsp;&nbsp;- surcharge: 400&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# psf<br/>"
+                    "&nbsp;&nbsp;&nbsp;&nbsp;x: [70, 90]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+                    "&nbsp;&nbsp;# where it acts",
+                    S["code"],
+                ),
+                P("A mistake stops the load with one line per problem, naming where it is in the file."),
             ]
         ),
         Spacer(1, 14),
@@ -1129,13 +1160,17 @@ def story() -> list:
         ),
         KeepTogether(
             [
-                P("For now the program loads and checks a slope. In Python:"),
+                P("For now the program loads and checks a slope and answers questions about it. In Python:"),
                 Paragraph(
                     "from slope import load_model<br/>"
                     'm = load_model("examples/homogeneous_dry.yaml")<br/>'
                     "m.ground_elevation(40)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
                     "# 10.0 ft, halfway up the slope face<br/>"
-                    "m.soil_at(40, 5).name&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 'Silty clay'",
+                    "m.soil_at(40, 5).name&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 'Silty clay'<br/><br/>"
+                    'w = load_model("examples/water_and_surcharge.yaml")<br/>'
+                    "w.pore_pressure(60, 5)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
+                    "# 436.8 psf: 7 ft below the line<br/>"
+                    "w.surcharge_force(65, 75)&nbsp;&nbsp;&nbsp;# 2000 lb/ft: 5 ft loaded at 400 psf",
                     S["code"],
                 ),
             ]
@@ -1148,10 +1183,13 @@ def story() -> list:
                         ["Path", "Contents"],
                         [
                             "src/slope/",
-                            "The package: soils, geometry, inputs (file format and checks), slices, methods/ (oms, "
-                            "bishop, spencer), search, plot. Modules for later steps are placeholders.",
+                            "The package: soils, geometry, water, loads, inputs (file format and checks), slices, "
+                            "methods/ (oms, bishop, spencer), search, plot. Modules for later steps are placeholders.",
                         ],
-                        ["examples/", "Example slopes: homogeneous_dry.yaml, two_layer.json"],
+                        [
+                            "examples/",
+                            "Example slopes: homogeneous_dry.yaml, two_layer.json, water_and_surcharge.yaml",
+                        ],
                         ["validation/", "Benchmark cases and their published factors of safety"],
                         ["tests/", "Automated tests (pytest)"],
                         ["docs/", "theory.md (the equations), this guide and the script that builds it"],
@@ -1185,7 +1223,8 @@ def story() -> list:
                 "analysis can still be run by entering the undrained strength as c with φ = 0 and no pore "
                 "pressure.",
                 "<b>Water is given, not computed.</b> Pore pressure comes from a piezometric line or "
-                "r<sub>u</sub>; there is no seepage analysis.",
+                "r<sub>u</sub>; there is no seepage analysis. Suction above the water line is ignored, and "
+                "water ponded against the slope is not modelled (a file with one is rejected).",
                 "<b>Not included:</b> earthquake loads, reinforcement and anchors, and tension cracks. Non-circular "
                 "surfaces and a seismic coefficient are listed as version 2 ideas.",
                 "<b>US units</b> (ft, pcf, psf, degrees) inside the solver; input files may also be in SI.",
