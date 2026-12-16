@@ -122,7 +122,7 @@ def test_tan_phi():
 @pytest.mark.parametrize(
     "mutate, message",
     [
-        (lambda d: d.update(units="SI"), r"units: Input should be 'US'"),
+        (lambda d: d.update(units="metric"), r"units: Input should be 'US' or 'SI'"),
         (lambda d: d.update(colour="red"), r"colour: unknown key"),
         (lambda d: d.pop("surface"), r"surface: missing"),
         (lambda d: d.update(surface=[[0, 0]]), r"surface: List should have at least 2 items"),
@@ -180,3 +180,51 @@ def test_boundary_crossing_between_layers():
     ]
     with pytest.raises(ModelError, match=r"rises above the bottom of layers\.0 \(clay\)"):
         model_from_dict(d)
+
+
+# --- units -------------------------------------------------------------------
+
+
+def test_si_input_is_converted_to_us():
+    d = base()
+    d["units"] = "SI"
+    d["surface"] = [[0, 0], [10, 0], [30, 10], [50, 10]]  # m
+    d["layers"][0]["bottom"] = [[0, -3.048], [50, -3.048]]
+    d["soils"]["clay"].update(unit_weight=20.0, cohesion=10.0)  # kN/m3, kPa
+    m = model_from_dict(d)
+    assert m.surface[2] == pytest.approx([30 / 0.3048, 10 / 0.3048])
+    assert m.layers[0].bottom[0, 1] == pytest.approx(-10.0)
+    clay = m.layers[0].soil
+    assert clay.unit_weight == pytest.approx(127.32, abs=0.01)  # 20 kN/m3 in pcf
+    assert clay.cohesion == pytest.approx(208.85, abs=0.01)  # 10 kPa in psf
+    assert clay.friction_angle == 12  # angles are not converted
+    assert m.layers[1].soil.cohesion == 0
+
+
+def test_si_error_messages_use_metres():
+    d = base()
+    d["units"] = "SI"
+    d["layers"][0]["bottom"] = [[10, 5], [100, 5]]
+    with pytest.raises(ModelError, match=r"x = 0 to 100 m$"):
+        model_from_dict(d)
+
+
+# --- benchmark cases -----------------------------------------------------------
+
+VALIDATION = Path(__file__).resolve().parent.parent / "validation"
+
+
+@pytest.mark.parametrize("path", sorted((VALIDATION / "cases").glob("*.yaml")), ids=lambda p: p.stem)
+def test_benchmark_cases_load(path):
+    m = load_model(path)
+    assert m.layers
+
+
+def test_benchmark_table_points_at_real_cases():
+    import yaml
+
+    table = yaml.safe_load((VALIDATION / "benchmarks.yaml").read_text(encoding="utf-8"))
+    ids = [case["id"] for case in table["cases"]]
+    assert len(ids) == len(set(ids))
+    for case in table["cases"]:
+        assert (VALIDATION / case["model"]).is_file(), case["id"]

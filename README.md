@@ -12,11 +12,11 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 
 **Stage 1 · Theory, benchmarks and repo**
 - [ ] 1. Refresh the theory: notes and assumptions table in [docs/theory.md](docs/theory.md); hand derivation still to add
-- [ ] 2. Pick the benchmark cases
+- [ ] 2. Pick the benchmark cases: five cases from Fredlund & Krahn (1977) and ACADS (1989) in [validation/](validation/); the Fredlund & Krahn water-table line is still to digitize
 - [x] 3. Set up the repo
 
 **Stage 2 · Model the slope**
-- [ ] 4. Input file and validation: format and checks done; unit conversion and benchmark inputs to come
+- [x] 4. Input file and validation
 - [ ] 5. Water and loads
 - [ ] 6. Slice generator
 
@@ -38,7 +38,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 
 ## Input format
 
-A slope is described in a YAML or JSON file in US units (ft, pcf, psf, degrees): the ground surface as a line of points, each soil once by name, then the layers from top to bottom with the line of each one's lower boundary. See [examples/](examples/) and the docstring in [src/slope/inputs.py](src/slope/inputs.py).
+A slope is described in a YAML or JSON file, in US units (ft, pcf, psf, degrees) or, with `units: SI`, in m, kN/m³, kPa and degrees: the ground surface as a line of points, each soil once by name, then the layers from top to bottom with the line of each one's lower boundary. See [examples/](examples/) and the docstring in [src/slope/inputs.py](src/slope/inputs.py).
 
 ```yaml
 name: Homogeneous dry slope
@@ -71,6 +71,7 @@ pytest
 |---|---|
 | `src/slope/` | The package: `soils`, `geometry`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `plot`. Modules for later steps are placeholders. |
 | `examples/` | Example input files |
+| `validation/` | Benchmark cases and their published factors of safety |
 | `tests/` | pytest tests |
 | `docs/` | Theory notes, the project guide and the script that builds it |
 | `.github/workflows/` | CI: ruff and pytest on every push |

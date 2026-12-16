@@ -1,0 +1,82 @@
+# Benchmark cases and their published factors of safety (step 2).
+# Step 12 runs every case and compares with these values; target +/-3%.
+#
+# Slip circles are in the units of the case's model file (ft for US, m for SI).
+# reference_fs: the value to validate against.
+# other_software: results from commercial programs on the same problem, for
+#   comparison only (not the target).
+#
+# Sources
+#   FK77  Fredlund, D.G. & Krahn, J. (1977). Comparison of slope stability
+#         methods of analysis. Can. Geotech. J. 14(3), 429-439.
+#         doi:10.1139/t77-045. Values as tabulated in the Slide2 manual, #21.
+#   ACADS Giam, P.S.K. & Donald, I.B. (1989). Example problems for testing
+#         soil slope stability programs. Civil Eng. Research Report 8/1989,
+#         Monash University. Referee values as quoted in the manuals below.
+#   SLIDE Rocscience, Slide2 Slope Stability Verification Manual.
+#   GEO   Seequent, GeoStudio Slope Stability Verification Manual.
+
+cases:
+  - id: fk77_dry
+    model: cases/fredlund_krahn_1977.yaml
+    pore_pressure: dry
+    slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}   # ft, given in FK77
+    reference_fs:   # FK77
+      ordinary: 1.928
+      bishop: 2.080
+      spencer: 2.073
+      morgenstern_price: 2.076
+    other_software:
+      slide: {ordinary: 1.931, bishop: 2.079, spencer: 2.075, morgenstern_price: 2.075}
+
+  - id: fk77_ru
+    model: cases/fredlund_krahn_1977.yaml
+    pore_pressure: {ru: 0.25}
+    slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}
+    reference_fs:   # FK77
+      ordinary: 1.607
+      bishop: 1.766
+      spencer: 1.761
+      morgenstern_price: 1.764
+    other_software:
+      slide: {ordinary: 1.687, bishop: 1.763, spencer: 1.760, morgenstern_price: 1.760}
+    # Note the ordinary method: FK77 1.607, Slide 1.687. Likely a different
+    # form of N' under pore pressure (see docs/theory.md, ordinary method);
+    # confirm when step 7 runs this case.
+
+  - id: fk77_water_table
+    model: cases/fredlund_krahn_1977.yaml
+    pore_pressure:
+      piezometric_line: null   # OPEN: coordinates not printed in either manual; digitize from FK77
+    slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}
+    reference_fs:   # FK77
+      ordinary: 1.693
+      bishop: 1.834
+      spencer: 1.830
+      morgenstern_price: 1.832
+    other_software:
+      slide: {ordinary: 1.716, bishop: 1.833, spencer: 1.831, morgenstern_price: 1.831}
+
+  - id: acads_1a
+    model: cases/acads_1a.yaml
+    pore_pressure: dry
+    slip_surface: search
+    search_hint:   # Slide's centre grid, m: x 22.8-43.7, y 42.3-62.6
+      grid: {x: [22.8, 43.7], y: [42.3, 62.6]}
+    reference_fs: 1.00   # ACADS referee, all methods
+    other_software:
+      slide:
+        bishop: 0.987
+        spencer: 0.986
+        critical_circle_bishop: {xc: 29.104, yc: 55.527, radius: 30.527}   # m
+
+  - id: acads_1c
+    model: cases/acads_1c.yaml
+    pore_pressure: dry
+    slip_surface: search
+    reference_fs: 1.39   # ACADS referee, as quoted by GEO (the SLIDE manual prints 1.65, apparently copied from 1(b))
+    other_software:
+      slide:
+        bishop: 1.405
+        spencer: 1.375
+        critical_circle_bishop: {xc: 34.121, yc: 43.254, radius: 18.781}   # m

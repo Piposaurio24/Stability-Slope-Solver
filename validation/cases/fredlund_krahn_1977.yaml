@@ -1,0 +1,20 @@
+# Fredlund & Krahn (1977), "Comparison of slope stability methods of analysis",
+# Can. Geotech. J. 14(3), 429-439. The homogeneous 2H:1V slope, 40 ft high.
+# Coordinates from the Rocscience Slide2 verification manual, problem #21
+# (Figure 21.1, vertices labelled); same units as the original paper.
+# The slope faces left: crest on the left, toe on the right.
+# Model base in Slide: y = 0 ft (the input format has no base yet).
+name: Fredlund & Krahn (1977), homogeneous slope
+units: US
+surface:          # [x, y] ft
+  - [0, 60]
+  - [60, 60]      # crest
+  - [140, 20]     # toe
+  - [180, 20]
+soils:
+  Clay:
+    unit_weight: 120     # pcf
+    cohesion: 600        # c', psf
+    friction_angle: 20   # phi', degrees
+layers:
+  - soil: Clay

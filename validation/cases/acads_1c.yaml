@@ -1,0 +1,35 @@
+# ACADS problem 1(c), Giam & Donald (1989): non-homogeneous slope, three soils.
+# (1(b) is the tension-crack variant of 1(a); 1(d) is this slope with a
+# 0.15 g seismic load.)
+# Outer vertices and soils from the Rocscience Slide2 verification manual,
+# problem #3 (Figure 3.1, Table 3.1). The inner boundary vertices are not
+# labelled there; they are from the SlipSurface2D example file
+# examples/acads_1c.slp.json (github.com/hdaltuntas/SlipSurface2D) and match
+# the vertices drawn in Figure 3.1.
+# Model base in Slide: y = 20 m (the input format has no base yet).
+name: ACADS 1(c), three-layer slope
+units: SI
+surface:          # [x, y] m
+  - [20, 25]
+  - [30, 25]      # toe
+  - [50, 35]      # crest
+  - [70, 35]
+soils:
+  Soil 1:
+    unit_weight: 19.5    # kN/m3
+    cohesion: 0.0        # c', kPa
+    friction_angle: 38.0 # phi', degrees
+  Soil 2:
+    unit_weight: 19.5
+    cohesion: 5.3
+    friction_angle: 23.0
+  Soil 3:
+    unit_weight: 19.5
+    cohesion: 7.2
+    friction_angle: 20.0
+layers:
+  - soil: Soil 1   # wedge under the slope face and crest; zero thickness left of x = 30
+    bottom: [[20, 25], [30, 25], [40, 27], [50, 29], [54, 31], [70, 31]]
+  - soil: Soil 2   # pinches out at (40, 27)
+    bottom: [[20, 25], [30, 25], [40, 27], [52, 24], [70, 24]]
+  - soil: Soil 3

@@ -1,9 +1,9 @@
 """The input file: its schema (pydantic), checks and loader.
 
-Input file format (YAML or JSON), US units::
+Input file format (YAML or JSON)::
 
     name: Two-layer slope
-    units: US                    # optional; only "US" is supported so far
+    units: US                    # optional: US (the default) or SI
     surface:                     # ground surface, left to right, [x, y] in ft
       - [0, 10]
       - [20, 10]
@@ -22,6 +22,10 @@ Input file format (YAML or JSON), US units::
       - soil: Soft clay
         bottom: [[0, 5], [100, 5]]   # this layer's lower boundary, ft
       - soil: Dense sand         # the last layer has no bottom
+
+Units: US is ft, pcf (gamma), psf (c') and degrees. SI is m, kN/m3, kPa and
+degrees. An SI file is converted to US units when it is loaded, so everything
+downstream works in US units; the factor of safety does not depend on units.
 
 Each bottom must span the full width of the surface and may touch, but not
 cross, the boundary above it (a layer may pinch out to zero thickness). The
@@ -44,6 +48,15 @@ Point = tuple[Number, Number]
 Polyline = Annotated[list[Point], Field(min_length=2)]
 
 
+# Exact conversions from the definitions 1 ft = 0.3048 m and 1 lbf = 4.4482216152605 N.
+FT_PER_M = 1 / 0.3048
+_N_PER_LBF = 4.4482216152605
+PSF_PER_KPA = 1000 * 0.3048**2 / _N_PER_LBF  # 20.885 psf in 1 kPa
+PCF_PER_KN_M3 = 1000 * 0.3048**3 / _N_PER_LBF  # 6.366 pcf in 1 kN/m3
+
+LENGTH_UNIT = {"US": "ft", "SI": "m"}
+
+
 class ModelError(ValueError):
     """The input does not describe a valid slope. The message lists each problem found."""
 
@@ -61,7 +74,7 @@ class CaseInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = None
-    units: Literal["US"] = "US"
+    units: Literal["US", "SI"] = "US"
     surface: Polyline
     soils: Annotated[dict[str, Soil], Field(min_length=1)]
     layers: Annotated[list[LayerInput], Field(min_length=1)]
@@ -70,6 +83,7 @@ class CaseInput(BaseModel):
     def _check(self) -> CaseInput:
         _check_increasing(self.surface, "surface")
         x0, x1 = self.surface[0][0], self.surface[-1][0]
+        unit = LENGTH_UNIT[self.units]
 
         for i, layer in enumerate(self.layers):
             where = f"layers.{i} ({layer.soil})"
@@ -84,9 +98,9 @@ class CaseInput(BaseModel):
                     raise ValueError(f"{where} needs a 'bottom' (only the last layer may omit it)")
                 _check_increasing(layer.bottom, f"{where} bottom")
                 if layer.bottom[0][0] > x0 or layer.bottom[-1][0] < x1:
-                    raise ValueError(f"{where}: bottom must span the whole surface, x = {x0:g} to {x1:g} ft")
+                    raise ValueError(f"{where}: bottom must span the whole surface, x = {x0:g} to {x1:g} {unit}")
 
-        _check_layer_order(self.surface, self.layers)
+        _check_layer_order(self.surface, self.layers, unit)
         return self
 
 
@@ -96,7 +110,7 @@ def _check_increasing(points: list[Point], what: str) -> None:
         raise ValueError(f"{what}: x values must be strictly increasing, left to right")
 
 
-def _check_layer_order(surface: list[Point], layers: list[LayerInput]) -> None:
+def _check_layer_order(surface: list[Point], layers: list[LayerInput], unit: str) -> None:
     """Every boundary must lie at or below the one above it, across the model."""
     s = np.array(surface, dtype=float)
     x0, x1 = s[0, 0], s[-1, 0]
@@ -112,7 +126,7 @@ def _check_layer_order(surface: list[Point], layers: list[LayerInput]) -> None:
         bad = lower > upper + 1e-9
         if np.any(bad):
             x_bad = xs[np.argmax(bad)]
-            raise ValueError(f"layers.{i} ({lyr.soil}): bottom rises above {upper_name} at x = {x_bad:g} ft")
+            raise ValueError(f"layers.{i} ({lyr.soil}): bottom rises above {upper_name} at x = {x_bad:g} {unit}")
         upper = lower
         upper_name = f"the bottom of layers.{i} ({lyr.soil})"
 
@@ -147,17 +161,31 @@ def model_from_dict(data: Any, default_name: str = "slope") -> SlopeModel:
     except ValidationError as e:
         raise ModelError(_readable(e)) from None
 
-    soils = {name: soil.model_copy(update={"name": name}) for name, soil in case.soils.items()}
+    if case.units == "SI":
+        length, cohesion, unit_weight = FT_PER_M, PSF_PER_KPA, PCF_PER_KN_M3
+    else:
+        length = cohesion = unit_weight = 1.0
+
+    soils = {
+        name: soil.model_copy(
+            update={
+                "name": name,
+                "unit_weight": soil.unit_weight * unit_weight,
+                "cohesion": soil.cohesion * cohesion,
+            }
+        )
+        for name, soil in case.soils.items()
+    }
     layers = tuple(
         Layer(
             soil=soils[lyr.soil],
-            bottom=None if lyr.bottom is None else np.array(lyr.bottom, dtype=float),
+            bottom=None if lyr.bottom is None else np.array(lyr.bottom, dtype=float) * length,
         )
         for lyr in case.layers
     )
     return SlopeModel(
         name=case.name or default_name,
-        surface=np.array(case.surface, dtype=float),
+        surface=np.array(case.surface, dtype=float) * length,
         layers=layers,
     )
 

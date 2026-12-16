@@ -1,0 +1,18 @@
+# ACADS problem 1(a), Giam & Donald (1989): simple homogeneous slope.
+# Coordinates and soil from the Rocscience Slide2 verification manual,
+# problem #1 (Figure 1.1, vertices labelled; Table 1.1).
+# Model base in Slide: y = 20 m (the input format has no base yet).
+name: ACADS 1(a), homogeneous slope
+units: SI
+surface:          # [x, y] m
+  - [20, 25]
+  - [30, 25]      # toe
+  - [50, 35]      # crest
+  - [70, 35]
+soils:
+  Soil:
+    unit_weight: 20.0    # kN/m3
+    cohesion: 3.0        # c', kPa
+    friction_angle: 19.6 # phi', degrees
+layers:
+  - soil: Soil
