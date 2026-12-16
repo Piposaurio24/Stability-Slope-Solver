@@ -468,16 +468,34 @@ STAGES = [
             (
                 2,
                 "Pick the benchmark cases",
-                "planned",
+                "progress",
                 "Choose 3–4 published problems with known factors of safety before writing the solver, because "
                 "they decide what the solver must support.",
                 [
-                    "Sources: Duncan, Wright and Brandon's worked examples, the ACADS benchmark problems (Giam and "
-                    "Donald, 1989), and a USACE example.",
-                    "At least one dry case, one with a water table and one layered.",
-                    f"For each: geometry, soils and the published factor of safety for each method, recorded in "
-                    f"{code('validation/cases/')}.",
-                    "Many published benchmarks use SI units, so they will need the unit conversion planned in step 4.",
+                    "<b>Chosen:</b> five cases from two sources. Fredlund and Krahn (1977) analysed one homogeneous "
+                    "2H:1V slope, 40 ft high, on a given circle, dry, with r<sub>u</sub> = 0.25 and with a "
+                    "piezometric line, and tabulated the factor of safety by method (Bishop 2.080 dry). ACADS 1(a), "
+                    "a homogeneous slope (referee FS 1.00), and ACADS 1(c), the same slope in three soils (1.39), "
+                    "come from the survey of Giam and Donald (1989).",
+                    "<b>Why these:</b> they are the problems most slope programs are verified against. Fredlund "
+                    "and Krahn fix the circle, so they test the solvers (steps 7–10) before any search exists. "
+                    "ACADS gives one value for the critical circle, so it tests the search (step 11).",
+                    f"Recorded in {code('validation/cases/')} (each slope in the input format) and "
+                    f"{code('validation/benchmarks.yaml')} (pore pressure, slip surface, published values and "
+                    "sources), which step 12 will read.",
+                    "<b>Sources for the numbers:</b> the coordinates come from the labelled figures in the Slide2 "
+                    "verification manual (Rocscience) and the published values from its tables, cross-checked "
+                    "against the GeoStudio verification manual. The inner boundaries of ACADS 1(c) are not "
+                    "labelled there; they were taken from the open-source SlipSurface2D example file and match "
+                    "the vertices drawn in Slide's figure.",
+                    "<b>Finding:</b> ACADS 1(b) is the tension-crack variant, not the layered slope, and 1(d) adds "
+                    "an earthquake load, not water. Both need features outside version 1. The Slide manual "
+                    "prints 1.65 as the reference for 1(c), apparently copied from 1(b); GeoStudio's 1.39 was used.",
+                    "<b>Still to do:</b> neither manual prints the coordinates of Fredlund and Krahn's piezometric "
+                    "line; they are to be digitized from the original paper. Until then the r<sub>u</sub> case "
+                    "covers pore pressure.",
+                    "Duncan, Wright and Brandon's worked examples show slice-by-slice tables, so they serve to "
+                    "check the hand derivation (step 1) and hand calculation (step 7) rather than as benchmarks.",
                 ],
             ),
             (
@@ -519,9 +537,8 @@ STAGES = [
                 "Benchmark table filled in for every case",
                 "CI is green on a placeholder test",
             ],
-            "Where it stands: the assumptions table is written; the hand derivation and the benchmark table are "
-            "not. The tests CI will run pass locally (33 of them), and CI will run for the first time when the "
-            "code is pushed.",
+            "Where it stands: CI is green. The assumptions table is written, and the benchmark table is filled "
+            "in except for one piezometric line. The hand derivation is still to do.",
         ),
     },
     {
@@ -530,7 +547,7 @@ STAGES = [
             (
                 4,
                 "Input file and validation",
-                "progress",
+                "done",
                 "Decide how a slope is written down in a file, then load and check it.",
                 [
                     "<b>Format:</b> a YAML or JSON file with the ground surface as a line of [x, y] points, each "
@@ -550,10 +567,13 @@ STAGES = [
                     f"Every problem is reported at once, one line each, naming where it is: for example "
                     f"{code('soils.clay.cohesion: Input should be greater than or equal to 0')}.",
                     f"Code: {code('src/slope/inputs.py')} (format and checks), {code('geometry.py')} (ground, "
-                    f"layers, the soil at any point) and {code('soils.py')}. Examples in {code('examples/')}; 33 "
+                    f"layers, the soil at any point) and {code('soils.py')}. Examples in {code('examples/')}; 39 "
                     "automated tests.",
-                    "<b>Still to do:</b> accept other unit systems (SI) and convert them to the solver's US units; "
-                    "store the benchmark cases from step 2 in this format.",
+                    f"<b>Units:</b> a file in US units (ft, pcf, psf) or, with {code('units: SI')}, in m, kN/m³ "
+                    "and kPa. An SI file is converted to US units as it loads, so the rest of the solver works in "
+                    "one system; the factor of safety does not depend on units. The conversion factors come from "
+                    "the exact definitions 1 ft = 0.3048 m and 1 lbf = 4.4482216152605 N.",
+                    "<b>Benchmarks:</b> the step 2 cases are written in this format, and a test loads each one.",
                 ],
             ),
             (
@@ -567,6 +587,8 @@ STAGES = [
                     "An r<sub>u</sub> option and a dry option.",
                     "Optional surface surcharge (psf) over a range of x.",
                     "Stated limits: no seepage analysis and no earthquake loads in version 1.",
+                    "Take γ<sub>w</sub> from the file's unit system: the SI benchmarks use 9.81 kN/m³, which is "
+                    "62.45 pcf, not 62.4.",
                 ],
             ),
             (
@@ -580,7 +602,9 @@ STAGES = [
                     "30 slices by default, with slice boundaries forced at every bend in the ground and the layer "
                     "boundaries, so each slice base lies in one soil.",
                     "Per slice: width b, base angle α, weight W summed layer by layer, base pore force, base soil.",
-                    "Reject circles that miss the slope or exit through the bottom of the model.",
+                    "Reject circles that miss the slope or exit through the bottom of the model. The input format "
+                    "does not describe a bottom yet; the benchmarks have one (y = 0 ft for Fredlund and Krahn, "
+                    "y = 20 m for ACADS).",
                 ],
             ),
         ],
@@ -1036,7 +1060,10 @@ def story() -> list:
         KeepTogether(
             [
                 P("The input file", "h2"),
-                P("A slope is written as its ground surface, its soils and its layers, top to bottom, in US units:"),
+                P(
+                    "A slope is written as its ground surface, its soils and its layers, top to bottom, in US "
+                    f"units ({code('units: SI')} for metric):"
+                ),
                 Paragraph(
                     "name: Homogeneous dry slope<br/>"
                     "units: US<br/>"
@@ -1125,6 +1152,7 @@ def story() -> list:
                             "bishop, spencer), search, plot. Modules for later steps are placeholders.",
                         ],
                         ["examples/", "Example slopes: homogeneous_dry.yaml, two_layer.json"],
+                        ["validation/", "Benchmark cases and their published factors of safety"],
                         ["tests/", "Automated tests (pytest)"],
                         ["docs/", "theory.md (the equations), this guide and the script that builds it"],
                         [".github/workflows/", "CI: ruff and pytest on every push and pull request"],
@@ -1160,7 +1188,7 @@ def story() -> list:
                 "r<sub>u</sub>; there is no seepage analysis.",
                 "<b>Not included:</b> earthquake loads, reinforcement and anchors, and tension cracks. Non-circular "
                 "surfaces and a seismic coefficient are listed as version 2 ideas.",
-                "<b>US units</b> (ft, pcf, psf, degrees) inside the solver.",
+                "<b>US units</b> (ft, pcf, psf, degrees) inside the solver; input files may also be in SI.",
                 "<b>Not a design tool.</b> It is a portfolio project. Designs need checked commercial software and "
                 "an engineer's judgment.",
             ]
@@ -1177,6 +1205,12 @@ def story() -> list:
                         "US Army Corps of Engineers (2003). <i>Slope Stability</i>. Engineer Manual EM 1110-2-1902.",
                         "Bishop, A. W. (1955). The use of the slip circle in the stability analysis of slopes. "
                         "<i>Géotechnique</i>, 5(1), 7–17.",
+                        "Fredlund, D. G. and Krahn, J. (1977). Comparison of slope stability methods of analysis. "
+                        "<i>Canadian Geotechnical Journal</i>, 14(3), 429–439.",
+                        "Giam, P. S. K. and Donald, I. B. (1989). <i>Example problems for testing soil slope "
+                        "stability programs</i>. Civil Engineering Research Report 8/1989, Monash University.",
+                        "Rocscience. <i>Slide2 Slope Stability Verification Manual</i>; Seequent. <i>GeoStudio "
+                        "Slope Stability Verification Manual</i>. Source of the benchmark geometry and values.",
                         "Spencer, E. (1967). A method of analysis of the stability of embankments assuming parallel "
                         "inter-slice forces. <i>Géotechnique</i>, 17(1), 11–26.",
                         "Taylor, D. W. (1937). Stability of earth slopes. <i>Journal of the Boston Society of Civil "
