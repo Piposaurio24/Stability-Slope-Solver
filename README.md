@@ -18,7 +18,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 **Stage 2 · Model the slope**
 - [x] 4. Input file and validation
 - [x] 5. Water and loads
-- [ ] 6. Slice generator
+- [x] 6. Slice generator
 
 **Stage 3 · Build the solvers**
 - [ ] 7. Ordinary method
@@ -62,6 +62,8 @@ loads:
     x: [70, 90]        # ft, where it acts
 ```
 
+An optional `base: 0` gives the elevation of the bottom of the model (rock, say); no slip circle may go below it.
+
 A mistake in the file stops the load with one line per problem, for example `soils.clay.cohesion: Input should be greater than or equal to 0`.
 
 ## Setup
@@ -75,11 +77,23 @@ pip install -e ".[dev]"
 pytest
 ```
 
+For now the program loads a slope and cuts a trial circle into slices; the solvers come next.
+
+```python
+from slope import Circle, load_model, slice_circle
+from slope.plot import plot_cross_section
+
+m = load_model("validation/cases/fredlund_krahn_1977.yaml")
+s = slice_circle(m, Circle(xc=120, yc=90, radius=80))  # 30 slices by default
+s.weight.sum()  # 257,479 lb/ft
+plot_cross_section(m, s)
+```
+
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `src/slope/` | The package: `soils`, `geometry`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `plot`. Modules for later steps are placeholders. |
+| `src/slope/` | The package: `soils`, `geometry`, `water`, `loads`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `plot`. Modules for later steps are placeholders. |
 | `examples/` | Example input files |
 | `validation/` | Benchmark cases and their published factors of safety |
 | `tests/` | pytest tests |

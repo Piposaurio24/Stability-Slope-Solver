@@ -147,6 +147,9 @@ def test_tan_phi():
         (lambda d: d["layers"][1].update(bottom=[[0, 0], [100, 0]]), r"last layer must not"),
         (lambda d: d["layers"][0].update(bottom=[[10, 5], [100, 5]]), r"span the whole"),
         (lambda d: d["layers"][0].update(bottom=[[0, 15], [100, 15]]), r"rises above the ground"),
+        (lambda d: d.update(base=10), r"base: y = 10 ft must be below the lowest point of the surface, y = 10 ft"),
+        (lambda d: d.update(base="0"), r"base: .*valid number"),
+        (lambda d: d.update(base=6), r"layers\.0 \(clay\): bottom goes below the base \(y = 6 ft\) at x = 0 ft"),
     ],
 )
 def test_invalid_models_are_rejected(mutate, message):
@@ -172,6 +175,15 @@ def test_every_problem_is_reported_at_once():
     assert msg.startswith("the input has 3 problems")
     for where in ("soils.clay.unit_weight", "soils.sand.friction_angle", "typo"):
         assert where in msg
+
+
+def test_model_base():
+    d = base()
+    assert model_from_dict(d).base is None
+    d["base"] = 5  # may coincide with a layer bottom
+    assert model_from_dict(d).base == 5
+    d["units"] = "SI"
+    assert model_from_dict(d).base == pytest.approx(5 / 0.3048)
 
 
 def test_boundary_crossing_between_layers():

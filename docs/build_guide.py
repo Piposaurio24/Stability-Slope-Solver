@@ -38,13 +38,16 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from slope import load_model
+from slope import Circle, load_model, slice_circle
+from slope.inputs import FT_PER_M
+from slope.plot import plot_cross_section
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "Slope_Stability_Solver_project_guide.pdf"
 FIG_DIR = ROOT / "docs" / "figures"
 FIG_SLOPE = FIG_DIR / "guide_slope.png"
 FIG_SLICE = FIG_DIR / "guide_slice.png"
+FIG_ACADS = FIG_DIR / "guide_slices_acads_1c.png"
 REPO = "https://github.com/Piposaurio24/Stability-Slope-Solver"
 
 INK = colors.HexColor("#191919")
@@ -67,15 +70,15 @@ def _style_axes(ax) -> None:
 
 
 def draw_slope_figure() -> None:
-    """The step 3 example slope with an illustrative trial circle cut into slices."""
+    """The step 3 example slope with a trial circle cut into slices by slope.slices."""
     model = load_model(ROOT / "examples" / "homogeneous_dry.yaml")
     sx, sy = model.surface[:, 0], model.surface[:, 1]
 
     # A trial circle through the toe (20, 0), centred above the slope face.
     xc, yc = 24.0, 48.0
     r = math.hypot(20 - xc, 0 - yc)
-    x_in = 20.0
-    x_out = xc + math.sqrt(r**2 - (yc - 20) ** 2)  # where it meets the crest (y = 20)
+    slices = slice_circle(model, Circle(xc, yc, r), n_slices=10)
+    x_in, x_out = slices.x_left[0], slices.x_right[-1]
 
     def circle_y(x):
         return yc - np.sqrt(r**2 - (x - xc) ** 2)
@@ -85,7 +88,7 @@ def draw_slope_figure() -> None:
     xm = np.linspace(x_in, x_out, 200)
     ax.fill_between(xm, circle_y(xm), model.ground_elevation(xm), color="#d4e5fa", lw=0)
 
-    edges = np.linspace(x_in, x_out, 11)
+    edges = np.r_[slices.x_left, x_out]
     for x in edges[1:-1]:
         ax.plot([x, x], [circle_y(x), model.ground_elevation(x)], color="#257de0", lw=0.8)
 
@@ -137,6 +140,22 @@ def draw_slope_figure() -> None:
     _style_axes(ax)
     fig.tight_layout()
     fig.savefig(FIG_SLOPE)
+    plt.close(fig)
+
+
+def draw_acads_figure() -> None:
+    """ACADS 1(c) cut into slices on Slide's critical circle: the checkpoint 2 picture."""
+    model = load_model(ROOT / "validation" / "cases" / "acads_1c.yaml")
+    circle = Circle(34.121 * FT_PER_M, 43.254 * FT_PER_M, 18.781 * FT_PER_M)
+    fig, ax = plt.subplots(figsize=(7.4, 3.3), dpi=220)
+    plot_cross_section(model, slice_circle(model, circle), ax=ax)
+    ax.set_xlim(85, 200)  # the slope and its surroundings; the model runs from 66 to 230 ft
+    ax.set_ylim(64, 146)
+    for t in ax.texts:  # the "base" label sits at the model's right edge, outside this view
+        t.set_visible(False)
+    _style_axes(ax)
+    fig.tight_layout()
+    fig.savefig(FIG_ACADS)
     plt.close(fig)
 
 
@@ -371,8 +390,8 @@ def pipeline_diagram() -> Table:
     # (name, description, built yet?)
     boxes = [
         ("Input", "Slope, soils;<br/>checked on load", True),
-        ("Water, loads", "Pore pressure,<br/>surcharge", False),
-        ("Slices", "Cut a circle<br/>into slices", False),
+        ("Water, loads", "Pore pressure,<br/>surcharge", True),
+        ("Slices", "Cut a circle<br/>into slices", True),
         ("Solve", "OMS, Bishop,<br/>Spencer FS", False),
         ("Search", "Find the<br/>lowest FS", False),
         ("Report", "Table, figures,<br/>command line", False),
@@ -614,17 +633,41 @@ STAGES = [
             (
                 6,
                 "Slice generator",
-                "planned",
+                "done",
                 "Given a circle (centre and radius), find where it meets the ground and cut the sliding mass into "
                 "slices.",
                 [
-                    "Intersect the circle with the ground using shapely.",
-                    "30 slices by default, with slice boundaries forced at every bend in the ground and the layer "
-                    "boundaries, so each slice base lies in one soil.",
-                    "Per slice: width b, base angle α, weight W summed layer by layer, base pore force, base soil.",
-                    "Reject circles that miss the slope or exit through the bottom of the model. The input format "
-                    "does not describe a bottom yet; the benchmarks have one (y = 0 ft for Fredlund and Krahn, "
-                    "y = 20 m for ACADS).",
+                    "<b>Where the circle meets the ground</b> is solved exactly, as a quadratic on each straight "
+                    "piece of the ground. The plan said shapely, which would draw the circle as a polygon of short "
+                    "chords and give intersections that are close but not exact; the exact version is a few lines "
+                    "of numpy, so shapely was dropped from the dependencies.",
+                    "<b>Slice edges:</b> 30 slices by default, of similar width. Edges are forced first at every "
+                    "bend in the ground, layer boundary or piezometric line, at the ends of each load, and where "
+                    "the circle crosses a layer boundary or the piezometric line. Each slice base then lies in one "
+                    "soil.",
+                    "<b>Exact weight:</b> inside a slice every boundary is straight, so each layer above the base "
+                    "is a trapezoid and the base layer is integrated along the arc in closed form. The weights add "
+                    "up to the area of the sliding mass times γ for any number of slices: a test that computes the "
+                    "area as a polygon agrees to one part in a million, the accuracy of the polygon itself.",
+                    "<b>Base angle α:</b> taken from the circle's tangent at the middle of the slice, not the "
+                    "chord between its corners, so the weight's lever arm about the centre is exactly R sin α, as "
+                    "the method equations assume. The sign is set from which way the mass turns about the centre, "
+                    "so the slope may face either way. Fredlund and Krahn's slope has its crest on the left; the "
+                    "other examples have it on the right.",
+                    "Per slice: width b, α, base length l = b / cos α, weight W, surcharge Q, pore pressure u at "
+                    "the middle of the base, and the base soil's c′ and φ′.",
+                    f"<b>Model base:</b> a new optional {code('base')} entry in the input file gives the "
+                    "elevation no circle may go below. The benchmark files now have Slide's values (y = 0 ft for "
+                    "Fredlund and Krahn, y = 20 m for ACADS).",
+                    "<b>Rejected circles</b>, each with a message: misses the ground, leaves the model at its left "
+                    "or right edge, cuts the ground more than twice, goes below the base, or meets ground higher "
+                    "than its centre. The search (step 11) will skip these. Of 12,000 random circles on four "
+                    "slopes, every one either sliced with the right weight or was rejected with one of these "
+                    "messages.",
+                    f"<b>Checking it by eye:</b> {code('slope.plot.plot_cross_section')} draws the layers, water, "
+                    "loads, base and slices. It is a first version of the step 13 figure, written now for "
+                    "Checkpoint 2.",
+                    f"Code: {code('src/slope/slices.py')}; 93 automated tests in all.",
                 ],
             ),
         ],
@@ -635,7 +678,8 @@ STAGES = [
                 "Sum of slice weights equals soil area × γ within 0.1%",
                 "Bad inputs fail with a readable message",
             ],
-            "Where it stands: the input file, water and loads fail with readable messages; slices come in step 6.",
+            "Where it stands: all three are met. The figure under step 6 shows ACADS 1(c); the tests slice "
+            "every benchmark circle and check the weights.",
         ),
     },
     {
@@ -824,7 +868,7 @@ def story() -> list:
         Image(str(FIG_SLOPE), width=6.4 * inch, height=6.4 * inch * 4.3 / 7.4),
         P(
             "The project's first example slope, read from examples/homogeneous_dry.yaml, with one trial slip circle "
-            "cut into ten slices. The circle is an illustration: the solver that will rate it is not built yet.",
+            "cut into slices by the program (step 6). Its factor of safety comes once the solvers are built.",
             "small",
         ),
         PageBreak(),
@@ -1035,7 +1079,7 @@ def story() -> list:
                         "Intersect a trial circle with the ground and cut the sliding mass into slices with their "
                         "width, base angle, weight, pore force and soil.",
                         "slope/slices.py",
-                        "Step 6",
+                        "Built (step 6)",
                     ],
                     [
                         "Solve",
@@ -1112,7 +1156,11 @@ def story() -> list:
                     "&nbsp;&nbsp;# where it acts",
                     S["code"],
                 ),
-                P("A mistake stops the load with one line per problem, naming where it is in the file."),
+                P(
+                    f"An optional {code('base: 0')} gives the elevation of the bottom of the model, such as rock; "
+                    "no slip circle may go below it. A mistake stops the load with one line per problem, naming "
+                    "where it is in the file."
+                ),
             ]
         ),
         Spacer(1, 14),
@@ -1134,6 +1182,17 @@ def story() -> list:
             if i == 0:  # keep the stage heading on the same page as its first step
                 block[0] = KeepTogether([P(stage["title"], "stage"), block[0]])
             s += block
+            if number == 6:
+                s += [
+                    Image(str(FIG_ACADS), width=6.2 * inch, height=6.2 * inch * 3.3 / 7.4),
+                    P(
+                        "ACADS 1(c) with Slide's critical circle, cut into 30 slices. Edges fall where the circle "
+                        "crosses each layer boundary, so every slice base lies in one soil. Drawn by "
+                        "slope.plot.plot_cross_section; the model is in feet inside the program.",
+                        "small",
+                    ),
+                    Spacer(1, 10),
+                ]
         s += checkpoint(*stage["checkpoint"])
 
     # 5. Running it
@@ -1160,17 +1219,19 @@ def story() -> list:
         ),
         KeepTogether(
             [
-                P("For now the program loads and checks a slope and answers questions about it. In Python:"),
+                P("For now the program loads a slope and cuts a trial circle into slices. In Python:"),
                 Paragraph(
-                    "from slope import load_model<br/>"
-                    'm = load_model("examples/homogeneous_dry.yaml")<br/>'
-                    "m.ground_elevation(40)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
-                    "# 10.0 ft, halfway up the slope face<br/>"
-                    "m.soil_at(40, 5).name&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 'Silty clay'<br/><br/>"
+                    "from slope import Circle, load_model, slice_circle<br/>"
+                    "from slope.plot import plot_cross_section<br/>"
+                    "<br/>"
+                    'm = load_model("validation/cases/fredlund_krahn_1977.yaml")<br/>'
+                    "s = slice_circle(m, Circle(xc=120, yc=90, radius=80))<br/>"
+                    "s.n" + "&nbsp;" * 23 + "# 30 slices<br/>"
+                    "s.weight.sum()" + "&nbsp;" * 12 + "# 257,479 lb/ft<br/>"
+                    "plot_cross_section(m, s)&nbsp;&nbsp;# the slope and its slices<br/>"
+                    "<br/>"
                     'w = load_model("examples/water_and_surcharge.yaml")<br/>'
-                    "w.pore_pressure(60, 5)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
-                    "# 436.8 psf: 7 ft below the line<br/>"
-                    "w.surcharge_force(65, 75)&nbsp;&nbsp;&nbsp;# 2000 lb/ft: 5 ft loaded at 400 psf",
+                    "w.pore_pressure(60, 5)&nbsp;&nbsp;&nbsp;&nbsp;# 436.8 psf: 7 ft below the line",
                     S["code"],
                 ),
             ]
@@ -1268,6 +1329,7 @@ def main() -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     draw_slope_figure()
     draw_slice_figure()
+    draw_acads_figure()
     doc = SimpleDocTemplate(
         str(OUT),
         pagesize=letter,

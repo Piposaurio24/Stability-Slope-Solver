@@ -3,7 +3,6 @@
 # Coordinates from the Rocscience Slide2 verification manual, problem #21
 # (Figure 21.1, vertices labelled); same units as the original paper.
 # The slope faces left: crest on the left, toe on the right.
-# Model base in Slide: y = 0 ft (the input format has no base yet).
 name: Fredlund & Krahn (1977), homogeneous slope
 units: US
 surface:          # [x, y] ft
@@ -18,3 +17,4 @@ soils:
     friction_angle: 20   # phi', degrees
 layers:
   - soil: Clay
+base: 0           # ft, the bottom of the Slide model

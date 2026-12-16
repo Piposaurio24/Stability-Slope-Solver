@@ -11,7 +11,8 @@ For slice *i* of a circular slip surface with radius *R*:
 | b | slice width | ft |
 | α | base inclination from horizontal, positive where the base rises in the direction away from the toe (the part of the slip surface under the crest) | deg |
 | l = b / cos α | base length | ft |
-| W = Σ γₖ hₖ b | slice weight, summed over the layers the slice passes through (plus any surcharge q·b) | lb/ft |
+| W = Σ γₖ hₖ b | slice weight, summed over the layers the slice passes through | lb/ft |
+| Q | surcharge on top of the slice, q × loaded width; it acts on the same vertical line as W and is added to it in the equations | lb/ft |
 | u | pore pressure at the middle of the base | psf |
 | c′, φ′ | effective cohesion and friction angle of the soil at the base | psf, deg |
 | N′ | effective normal force on the base | lb/ft |
@@ -113,6 +114,24 @@ The piezometric line may not rise above the ground. Ponded water outside the slo
 **Surface surcharge:** a uniform vertical pressure q (psf) between two x values. The slice under it carries an extra vertical force Q = q × (loaded width of the slice), added to W (`SlopeModel.surcharge_force`). Step 6 places slice boundaries at the load's ends (`SlopeModel.breakpoints`), so a slice is either fully loaded or not loaded at all. Q then acts on the same vertical line as W, and the moment equations take it unchanged.
 
 No seepage analysis and no seismic loads in version 1.
+
+## Slices (step 6)
+
+`slice_circle(model, circle)` cuts the mass above a trial circle into slices (`src/slope/slices.py`).
+
+**The sliding mass.** Only the lower half of the circle is a slip surface. The circle must cut the ground exactly twice, giving one mass between an entry and an exit point; the crossings are solved exactly, segment by segment (a quadratic in each), not from a polygon drawn round the circle. A circle is rejected, with a message, when it misses the ground, leaves the model through its left or right edge, cuts the ground more than twice, goes below the model base, or meets ground that rises above its centre (the mass would then not lie under the lower half of the circle).
+
+**Slice edges.** 30 slices by default, of similar width. Edges are forced first wherever something changes: every bend in the ground, the layer boundaries and the piezometric line, the ends of each load, and where the circle crosses a layer boundary or the piezometric line. The stretches between forced edges share out the slices in proportion to their width, at least one each, so a few more than 30 are possible.
+
+**What each slice gets.** Because of the forced edges, inside a slice the ground and every layer boundary are straight lines and the base lies in one soil. Then:
+
+- **Weight W, exact.** A layer wholly above the base is a trapezoid: its thickness at the middle of the slice times b. The layer the base lies in runs from its top down to the arc, whose area is integrated in closed form (∫√(R² − u²) du). The sum over slices equals the area of the mass times γ to rounding, whatever the number of slices.
+- **Base angle α** is the angle of the circle's tangent at the middle of the slice, not of the chord between the slice's corners. With direction d = +1 when the mass slides toward +x and −1 toward −x, sin α = d (x_c − x) / R. So the weight's lever arm about the centre is exactly R sin α, as the method equations assume, and Σ W sin α > 0. The direction comes from which way the weight turns the mass about the centre, so a slope may face either way.
+- **Base length** l = b / cos α.
+- **Pore pressure u** at the middle of the base, on the arc (`SlopeModel.pore_pressure`).
+- **Surcharge Q**, the soil's c′ and φ′ at the base.
+
+Using the tangent and the arc rather than chords is a choice: the difference shrinks as slices get narrower, and step 12 plots F against the number of slices to show it converging.
 
 ## Critical surface search (step 11)
 

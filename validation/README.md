@@ -3,7 +3,7 @@
 The benchmark problems this solver is checked against (plan step 2), and later the validation results (step 12).
 
 - [benchmarks.yaml](benchmarks.yaml): each case with its `water` block (in the input format, added to the model file for that case), slip surface and published factors of safety. Step 12 reads this file.
-- [cases/](cases/): the slope of each case, in the solver's input format.
+- [cases/](cases/): the slope of each case, in the solver's input format. Each has the model base Slide uses (y = 0 ft for Fredlund & Krahn, y = 20 m for ACADS), so circles through it are rejected as Slide would.
 
 ## Benchmark table
 
@@ -20,7 +20,6 @@ Fredlund & Krahn give a factor of safety per method on one fixed circle, so thos
 ## Open items
 
 - **Fredlund & Krahn water table.** Neither verification manual prints the piezometric line's coordinates. Digitize them from the original paper (doi:10.1139/t77-045), then fill in `piezometric_line`.
-- **Model base.** Slide bounds each model below (y = 0 ft for Fredlund & Krahn, y = 20 m for ACADS). The input format has no base yet; step 6 needs one to reject circles that pass through it.
 - **Ordinary method under pore pressure.** For `fk77_ru`, Fredlund & Krahn's 1.607 and Slide's 1.687 differ by 5%, likely because they compute N′ differently. Step 7 can confirm this by running both forms.
 
 ## Candidates not used yet

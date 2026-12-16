@@ -22,6 +22,7 @@ Input file format (YAML or JSON)::
       - soil: Soft clay
         bottom: [[0, 5], [100, 5]]   # this layer's lower boundary, ft
       - soil: Dense sand         # the last layer has no bottom
+    base: -20                    # optional: no slip surface may go below this elevation, ft
     water:                       # optional; leave out for a dry slope
       piezometric_line: [[0, 8], [40, 12], [100, 20]]   # ft
       # unit_weight: 62.4        # gamma_w, pcf; default 62.4 (SI: 9.81 kN/m3)
@@ -43,6 +44,10 @@ ponded water, which would also load the slope face, is not modelled.
 Each bottom must span the full width of the surface and may touch, but not
 cross, the boundary above it (a layer may pinch out to zero thickness). The
 same soil may be used by more than one layer.
+
+Base: the elevation of the bottom of the model, such as rock. It must be
+below the whole ground surface, and no layer bottom may go below it. Without
+it, slip circles may go as deep as they like.
 """
 
 from __future__ import annotations
@@ -118,6 +123,7 @@ class CaseInput(BaseModel):
     layers: Annotated[list[LayerInput], Field(min_length=1)]
     water: WaterInput | None = None
     loads: list[LoadInput] = []
+    base: Number | None = None
 
     @model_validator(mode="after")
     def _check(self) -> CaseInput:
@@ -141,6 +147,8 @@ class CaseInput(BaseModel):
                     raise ValueError(f"{where}: bottom must span the whole surface, x = {x0:g} to {x1:g} {unit}")
 
         _check_layer_order(self.surface, self.layers, unit)
+        if self.base is not None:
+            _check_base(self.base, self.surface, self.layers, unit)
 
         if self.water is not None and self.water.piezometric_line is not None:
             line = self.water.piezometric_line
@@ -198,6 +206,28 @@ def _check_layer_order(surface: list[Point], layers: list[LayerInput], unit: str
             raise ValueError(f"layers.{i} ({lyr.soil}): bottom rises above {upper_name} at x = {x_bad:g} {unit}")
         upper = lower
         upper_name = f"the bottom of layers.{i} ({lyr.soil})"
+
+
+def _check_base(base: float, surface: list[Point], layers: list[LayerInput], unit: str) -> None:
+    """The base must be below the ground everywhere, and no layer bottom may go below it."""
+    lowest = min(y for _, y in surface)
+    if not base < lowest:
+        raise ValueError(
+            f"base: y = {base:g} {unit} must be below the lowest point of the surface, y = {lowest:g} {unit}"
+        )
+    x0, x1 = surface[0][0], surface[-1][0]
+    for i, lyr in enumerate(layers):
+        if lyr.bottom is None:
+            continue
+        b = np.array(lyr.bottom, dtype=float)
+        xs = np.unique(np.concatenate([[x0, x1], b[:, 0]]))
+        xs = xs[(xs >= x0) & (xs <= x1)]
+        below = np.interp(xs, b[:, 0], b[:, 1]) < base - 1e-9
+        if np.any(below):
+            raise ValueError(
+                f"layers.{i} ({lyr.soil}): bottom goes below the base (y = {base:g} {unit}) "
+                f"at x = {xs[np.argmax(below)]:g} {unit}"
+            )
 
 
 # --------------------------------------------------------------------------
@@ -272,6 +302,7 @@ def model_from_dict(data: Any, default_name: str = "slope") -> SlopeModel:
         layers=layers,
         water=water,
         loads=loads,
+        base=None if case.base is None else case.base * length,
     )
 
 

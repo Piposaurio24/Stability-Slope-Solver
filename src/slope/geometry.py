@@ -1,10 +1,11 @@
-"""The slope cross-section: ground surface, layers, water and surface loads.
+"""The slope cross-section: ground surface, layers, water, surface loads and model base.
 
 Layer geometry: the top of the first layer is the ground surface; the top of
 every other layer is the bottom of the layer above it. The last layer has no
 bottom and extends down indefinitely. A point lying exactly on a boundary
 belongs to the layer below it, so a layer that pinches out to zero thickness
-is skipped.
+is skipped. The model base, if given, is the elevation no slip surface may
+go below (bedrock, or the bottom of the soil investigated).
 
 The model also answers what step 6 needs at each slice base: the pore pressure,
 the vertical stress from the soil above, and the surcharge on a strip of ground.
@@ -51,6 +52,7 @@ class SlopeModel:
     layers: tuple[Layer, ...]
     water: Water = field(default_factory=Water)  # dry unless given
     loads: tuple[Surcharge, ...] = ()
+    base: float | None = None  # elevation (ft) slip surfaces may not go below; None = no limit
 
     @property
     def x_min(self) -> float:

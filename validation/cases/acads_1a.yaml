@@ -1,7 +1,6 @@
 # ACADS problem 1(a), Giam & Donald (1989): simple homogeneous slope.
 # Coordinates and soil from the Rocscience Slide2 verification manual,
 # problem #1 (Figure 1.1, vertices labelled; Table 1.1).
-# Model base in Slide: y = 20 m (the input format has no base yet).
 name: ACADS 1(a), homogeneous slope
 units: SI
 surface:          # [x, y] m
@@ -16,3 +15,4 @@ soils:
     friction_angle: 19.6 # phi', degrees
 layers:
   - soil: Soil
+base: 20          # m, the bottom of the Slide model
