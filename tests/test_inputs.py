@@ -51,6 +51,10 @@ def test_examples_load():
     json_model = load_model(EXAMPLES / "two_layer.json")
     assert [lyr.soil.name for lyr in json_model.layers] == ["Soft clay", "Dense sand"]
 
+    wet = load_model(EXAMPLES / "water_and_surcharge.yaml")
+    assert wet.water.kind == "piezometric_line"
+    assert len(wet.loads) == 1
+
 
 def test_name_defaults_to_file_stem(tmp_path):
     d = base()
@@ -228,3 +232,16 @@ def test_benchmark_table_points_at_real_cases():
     assert len(ids) == len(set(ids))
     for case in table["cases"]:
         assert (VALIDATION / case["model"]).is_file(), case["id"]
+
+
+def test_benchmark_water_fits_the_input_format():
+    import yaml
+
+    table = yaml.safe_load((VALIDATION / "benchmarks.yaml").read_text(encoding="utf-8"))
+    for case in table["cases"]:
+        water = case["water"]
+        if water is None or water.get("piezometric_line", "") is None:  # dry, or a line not yet digitized
+            continue
+        data = yaml.safe_load((VALIDATION / case["model"]).read_text(encoding="utf-8"))
+        model = model_from_dict({**data, "water": water})
+        assert model.water.kind != "dry", case["id"]

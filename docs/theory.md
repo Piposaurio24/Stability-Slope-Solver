@@ -102,10 +102,15 @@ On circular surfaces, Spencer and Bishop usually agree within about 2%.
 
 ## Pore pressure and loads (step 5)
 
-- **Piezometric line:** u = γ_w · h_w at each slice base, where h_w is the vertical depth of the base below the line; γ_w = 62.4 pcf. (A refinement multiplies by cos² β, β being the slope of the line; the simple form is slightly conservative.)
-- **rᵤ:** u = rᵤ · (W / b), the pore pressure as a fixed fraction of the vertical overburden stress. Quick, crude, and common in textbook examples, which makes it useful for validation.
-- **Dry:** u = 0.
-- **Surface surcharge:** a vertical load q (psf) over a range of x adds q · b to the weight of each slice under it. It acts on the same vertical line as the slice weight, so the moment equations take it unchanged.
+Each slice gets its pore pressure u at the middle of its base, from one of three options in the input file's `water` block (`SlopeModel.pore_pressure`):
+
+- **Dry** (no `water` block): u = 0.
+- **Piezometric line:** u = γ_w · h_w, where h_w is the height of the line above the point, measured vertically. Above the line u = 0: suction is ignored, which is conservative. γ_w defaults to 62.4 pcf, or 9.81 kN/m³ (62.45 pcf) in an SI file, so that SI benchmarks get the value their authors used. (A refinement multiplies by cos² β, β being the slope of the line; the simple form is slightly conservative.)
+- **rᵤ:** u = rᵤ · σ_v, where σ_v = Σ γₖ hₖ is the vertical stress from the soil above the point, summed layer by layer (`SlopeModel.vertical_stress`). For a thin slice this is rᵤ · W / b. Surcharges are not included in σ_v: rᵤ is defined against the soil's own weight (u / γh). Quick, crude, and common in textbook examples, which makes it useful for validation.
+
+The piezometric line may not rise above the ground. Ponded water outside the slope would also push on the slope face, which version 1 does not model, so the input check rejects it rather than give a wrong answer.
+
+**Surface surcharge:** a uniform vertical pressure q (psf) between two x values. The slice under it carries an extra vertical force Q = q × (loaded width of the slice), added to W (`SlopeModel.surcharge_force`). Step 6 places slice boundaries at the load's ends (`SlopeModel.breakpoints`), so a slice is either fully loaded or not loaded at all. Q then acts on the same vertical line as W, and the moment equations take it unchanged.
 
 No seepage analysis and no seismic loads in version 1.
 

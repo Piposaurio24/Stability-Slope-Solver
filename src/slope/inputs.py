@@ -22,10 +22,23 @@ Input file format (YAML or JSON)::
       - soil: Soft clay
         bottom: [[0, 5], [100, 5]]   # this layer's lower boundary, ft
       - soil: Dense sand         # the last layer has no bottom
+    water:                       # optional; leave out for a dry slope
+      piezometric_line: [[0, 8], [40, 12], [100, 20]]   # ft
+      # unit_weight: 62.4        # gamma_w, pcf; default 62.4 (SI: 9.81 kN/m3)
+      # or, instead of the line:  ru: 0.25
+    loads:                       # optional surface surcharges
+      - surcharge: 500           # uniform vertical pressure, psf
+        x: [70, 90]              # where it acts, ft
 
-Units: US is ft, pcf (gamma), psf (c') and degrees. SI is m, kN/m3, kPa and
-degrees. An SI file is converted to US units when it is loaded, so everything
-downstream works in US units; the factor of safety does not depend on units.
+Units: US is ft, pcf (gamma), psf (c', surcharge) and degrees. SI is m,
+kN/m3, kPa and degrees. An SI file is converted to US units when it is loaded,
+so everything downstream works in US units; the factor of safety does not
+depend on units.
+
+Water: a piezometric line gives u = gamma_w x (height of the line above the
+point), zero above it; ru gives u = ru x (vertical stress from the soil
+above). The line must span the surface and may not rise above the ground:
+ponded water, which would also load the slope face, is not modelled.
 
 Each bottom must span the full width of the surface and may touch, but not
 cross, the boundary above it (a layer may pinch out to zero thickness). The
@@ -42,7 +55,9 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .geometry import Layer, SlopeModel
+from .loads import Surcharge
 from .soils import Number, Soil
+from .water import GAMMA_W_KN_M3, GAMMA_W_PCF, Water
 
 Point = tuple[Number, Number]
 Polyline = Annotated[list[Point], Field(min_length=2)]
@@ -68,6 +83,29 @@ class LayerInput(BaseModel):
     bottom: Polyline | None = None
 
 
+class WaterInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    piezometric_line: Polyline | None = None
+    ru: Annotated[Number, Field(ge=0, lt=1)] | None = None
+    unit_weight: Annotated[Number, Field(gt=0)] | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> WaterInput:
+        if (self.piezometric_line is None) == (self.ru is None):
+            raise ValueError("give either 'piezometric_line' or 'ru' (leave out 'water' for a dry slope)")
+        if self.unit_weight is not None and self.piezometric_line is None:
+            raise ValueError("'unit_weight' (of water) is used only with 'piezometric_line'")
+        return self
+
+
+class LoadInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    surcharge: Annotated[Number, Field(gt=0)]
+    x: Point
+
+
 class CaseInput(BaseModel):
     """The input file as written, checked."""
 
@@ -78,6 +116,8 @@ class CaseInput(BaseModel):
     surface: Polyline
     soils: Annotated[dict[str, Soil], Field(min_length=1)]
     layers: Annotated[list[LayerInput], Field(min_length=1)]
+    water: WaterInput | None = None
+    loads: list[LoadInput] = []
 
     @model_validator(mode="after")
     def _check(self) -> CaseInput:
@@ -101,6 +141,26 @@ class CaseInput(BaseModel):
                     raise ValueError(f"{where}: bottom must span the whole surface, x = {x0:g} to {x1:g} {unit}")
 
         _check_layer_order(self.surface, self.layers, unit)
+
+        if self.water is not None and self.water.piezometric_line is not None:
+            line = self.water.piezometric_line
+            where = "water.piezometric_line"
+            _check_increasing(line, where)
+            if line[0][0] > x0 or line[-1][0] < x1:
+                raise ValueError(f"{where} must span the whole surface, x = {x0:g} to {x1:g} {unit}")
+            x_bad = _first_rise_above(line, self.surface)
+            if x_bad is not None:
+                raise ValueError(
+                    f"{where} rises above the ground surface at x = {x_bad:g} {unit}; "
+                    "ponded water is not modelled, so keep the line at or below the ground"
+                )
+
+        for i, load in enumerate(self.loads):
+            a, b = load.x
+            if not b > a:
+                raise ValueError(f"loads.{i}.x: give [start, end] with end > start, got [{a:g}, {b:g}]")
+            if a < x0 or b > x1:
+                raise ValueError(f"loads.{i}.x: [{a:g}, {b:g}] is outside the surface, x = {x0:g} to {x1:g} {unit}")
         return self
 
 
@@ -108,6 +168,15 @@ def _check_increasing(points: list[Point], what: str) -> None:
     xs = [p[0] for p in points]
     if any(b <= a for a, b in zip(xs, xs[1:], strict=False)):
         raise ValueError(f"{what}: x values must be strictly increasing, left to right")
+
+
+def _first_rise_above(line: list[Point], upper: list[Point]) -> float | None:
+    """The first x (at a vertex of either line) where `line` is above `upper`, or None."""
+    a, u = np.array(line, dtype=float), np.array(upper, dtype=float)
+    xs = np.unique(np.concatenate([a[:, 0], u[:, 0]]))
+    xs = xs[(xs >= u[0, 0]) & (xs <= u[-1, 0])]
+    bad = np.interp(xs, a[:, 0], a[:, 1]) > np.interp(xs, u[:, 0], u[:, 1]) + 1e-9
+    return float(xs[np.argmax(bad)]) if np.any(bad) else None
 
 
 def _check_layer_order(surface: list[Point], layers: list[LayerInput], unit: str) -> None:
@@ -162,16 +231,18 @@ def model_from_dict(data: Any, default_name: str = "slope") -> SlopeModel:
         raise ModelError(_readable(e)) from None
 
     if case.units == "SI":
-        length, cohesion, unit_weight = FT_PER_M, PSF_PER_KPA, PCF_PER_KN_M3
+        length, stress, unit_weight = FT_PER_M, PSF_PER_KPA, PCF_PER_KN_M3
+        gamma_w_default = GAMMA_W_KN_M3
     else:
-        length = cohesion = unit_weight = 1.0
+        length = stress = unit_weight = 1.0
+        gamma_w_default = GAMMA_W_PCF
 
     soils = {
         name: soil.model_copy(
             update={
                 "name": name,
                 "unit_weight": soil.unit_weight * unit_weight,
-                "cohesion": soil.cohesion * cohesion,
+                "cohesion": soil.cohesion * stress,
             }
         )
         for name, soil in case.soils.items()
@@ -183,10 +254,24 @@ def model_from_dict(data: Any, default_name: str = "slope") -> SlopeModel:
         )
         for lyr in case.layers
     )
+    water = Water()
+    if case.water is not None:
+        w = case.water
+        water = Water(
+            line=None if w.piezometric_line is None else np.array(w.piezometric_line, dtype=float) * length,
+            ru=w.ru,
+            unit_weight=(w.unit_weight or gamma_w_default) * unit_weight,
+        )
+    loads = tuple(
+        Surcharge(q=ld.surcharge * stress, x_start=ld.x[0] * length, x_end=ld.x[1] * length) for ld in case.loads
+    )
+
     return SlopeModel(
         name=case.name or default_name,
         surface=np.array(case.surface, dtype=float) * length,
         layers=layers,
+        water=water,
+        loads=loads,
     )
 
 

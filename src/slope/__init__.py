@@ -6,7 +6,10 @@ for friction angle.
 
 Modules:
     soils      Soil properties (step 4)
-    geometry   Ground surface, layers, soil at a point (step 4)
+    geometry   Ground surface, layers, soil at a point; pore pressure,
+               vertical stress and surcharge at a point (steps 4-5)
+    water      Pore-water condition: dry, piezometric line or ru (step 5)
+    loads      Surface surcharges (step 5)
     inputs     Input file schema, checks and loader (step 4)
     slices     Circle-to-slices generator (step 6)
     methods/   Ordinary method, Bishop simplified, Spencer (steps 7-9)
@@ -16,7 +19,9 @@ Modules:
 
 from .geometry import Layer, SlopeModel
 from .inputs import ModelError, load_model, model_from_dict
+from .loads import Surcharge
 from .soils import Soil
+from .water import Water
 
-__all__ = ["Layer", "ModelError", "SlopeModel", "Soil", "load_model", "model_from_dict"]
+__all__ = ["Layer", "ModelError", "SlopeModel", "Soil", "Surcharge", "Water", "load_model", "model_from_dict"]
 __version__ = "0.1.0"

@@ -1,0 +1,23 @@
+# The homogeneous slope from homogeneous_dry.yaml with a water table and a
+# strip load behind the crest: the step 5 options in one file.
+name: Slope with water table and surcharge
+units: US
+surface:          # [x, y] ft
+  - [0, 0]
+  - [20, 0]       # toe
+  - [60, 20]      # crest
+  - [100, 20]
+soils:
+  Silty clay:
+    unit_weight: 120     # pcf
+    cohesion: 200        # c', psf
+    friction_angle: 20   # phi', degrees
+layers:
+  - soil: Silty clay
+water:
+  # Comes out at the toe and rises gently under the crest; at or below the ground everywhere.
+  piezometric_line: [[0, 0], [20, 0], [60, 12], [100, 14]]   # ft
+  # unit_weight: 62.4    # gamma_w, pcf (the default)
+loads:
+  - surcharge: 400       # psf, e.g. a stockpile or traffic
+    x: [70, 90]          # ft

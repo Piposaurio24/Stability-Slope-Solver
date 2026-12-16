@@ -17,7 +17,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 
 **Stage 2 · Model the slope**
 - [x] 4. Input file and validation
-- [ ] 5. Water and loads
+- [x] 5. Water and loads
 - [ ] 6. Slice generator
 
 **Stage 3 · Build the solvers**
@@ -50,6 +50,16 @@ soils:
     friction_angle: 20   # phi', degrees
 layers:
   - soil: Silty clay     # the last layer has no bottom
+```
+
+Two optional blocks add water and loads:
+
+```yaml
+water:
+  piezometric_line: [[0, 5], [20, 5], [60, 15], [100, 15]]   # ft; or instead: ru: 0.25
+loads:
+  - surcharge: 400     # psf, uniform and vertical
+    x: [70, 90]        # ft, where it acts
 ```
 
 A mistake in the file stops the load with one line per problem, for example `soils.clay.cohesion: Input should be greater than or equal to 0`.

@@ -1,19 +1,24 @@
-"""The slope cross-section: ground surface, layer boundaries, soil at a point.
+"""The slope cross-section: ground surface, layers, water and surface loads.
 
 Layer geometry: the top of the first layer is the ground surface; the top of
 every other layer is the bottom of the layer above it. The last layer has no
 bottom and extends down indefinitely. A point lying exactly on a boundary
 belongs to the layer below it, so a layer that pinches out to zero thickness
 is skipped.
+
+The model also answers what step 6 needs at each slice base: the pore pressure,
+the vertical stress from the soil above, and the surcharge on a strip of ground.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
+from .loads import Surcharge
 from .soils import Soil
+from .water import Water
 
 # How far above the ground surface (ft) a point may sit and still count as
 # on the ground, to absorb floating-point round-off.
@@ -36,7 +41,7 @@ class Layer:
 
 @dataclass(frozen=True, eq=False)
 class SlopeModel:
-    """A 2D slope cross-section: ground surface plus soil layers, top to bottom.
+    """A 2D slope cross-section: ground surface, soil layers top to bottom, water and loads.
 
     Built by slope.inputs.load_model, which checks the geometry first.
     """
@@ -44,6 +49,8 @@ class SlopeModel:
     name: str
     surface: np.ndarray  # (n, 2) polyline in ft, x strictly increasing
     layers: tuple[Layer, ...]
+    water: Water = field(default_factory=Water)  # dry unless given
+    loads: tuple[Surcharge, ...] = ()
 
     @property
     def x_min(self) -> float:
@@ -63,6 +70,14 @@ class SlopeModel:
         self._check_x(x)
         return np.interp(x, self.surface[:, 0], self.surface[:, 1])
 
+    def _check_below_ground(self, x: float | np.ndarray, y: float | np.ndarray) -> np.ndarray:
+        """Ground elevation at x, after checking no point (x, y) is above it."""
+        ground = np.asarray(self.ground_elevation(x), dtype=float)
+        above = np.asarray(y, dtype=float) > ground + GROUND_TOL
+        if np.any(above):
+            raise ValueError(f"point ({x}, {y}) is above the ground surface")
+        return ground
+
     def layer_index_at(self, x: float, y: float) -> int:
         """Index into `layers` of the layer at point (x, y)."""
         if y > self.ground_elevation(x) + GROUND_TOL:
@@ -76,3 +91,42 @@ class SlopeModel:
     def soil_at(self, x: float, y: float) -> Soil:
         """The soil at point (x, y)."""
         return self.layers[self.layer_index_at(x, y)].soil
+
+    def vertical_stress(self, x: float | np.ndarray, y: float | np.ndarray) -> float | np.ndarray:
+        """Vertical total stress (psf) at (x, y) from the soil above it: the sum of gamma times
+        thickness over the layers. Surface loads are not included."""
+        top = self._check_below_ground(x, y)
+        y = np.asarray(y, dtype=float)
+        sigma = np.zeros(np.broadcast(top, y).shape)
+        for layer in self.layers:
+            bottom = layer.bottom_elevation(x)
+            sigma += layer.soil.unit_weight * np.clip(top - np.maximum(bottom, y), 0.0, None)
+            top = bottom
+        return sigma[()]
+
+    def pore_pressure(self, x: float | np.ndarray, y: float | np.ndarray) -> float | np.ndarray:
+        """Pore-water pressure u (psf) at (x, y); see slope.water.Water for the three options."""
+        self._check_below_ground(x, y)
+        w = self.water
+        y = np.asarray(y, dtype=float)
+        if w.line is not None:
+            head = np.interp(x, w.line[:, 0], w.line[:, 1]) - y
+            return (w.unit_weight * np.maximum(head, 0.0))[()]
+        if w.ru is not None:
+            return w.ru * self.vertical_stress(x, y)
+        return np.zeros(np.broadcast(np.asarray(x, dtype=float), y).shape)[()]
+
+    def surcharge_force(self, a: float, b: float) -> float:
+        """Total vertical surface load (lb/ft) on the ground between x = a and x = b."""
+        return sum(load.force_on(a, b) for load in self.loads)
+
+    def breakpoints(self) -> np.ndarray:
+        """Every x where the ground, a layer boundary, the piezometric line or a load changes
+        slope or starts or stops, inside the model. Step 6 puts slice boundaries at these."""
+        xs = [self.surface[:, 0]]
+        xs += [layer.bottom[:, 0] for layer in self.layers if layer.bottom is not None]
+        if self.water.line is not None:
+            xs.append(self.water.line[:, 0])
+        xs += [np.array([load.x_start, load.x_end]) for load in self.loads]
+        x = np.unique(np.concatenate(xs))
+        return x[(x >= self.x_min) & (x <= self.x_max)]

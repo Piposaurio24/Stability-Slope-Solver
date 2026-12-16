@@ -2,6 +2,8 @@
 # Step 12 runs every case and compares with these values; target +/-3%.
 #
 # Slip circles are in the units of the case's model file (ft for US, m for SI).
+# water: the input file's `water` block, added to the model file for this case
+#   (null: dry). Several cases share one model file and differ only here.
 # reference_fs: the value to validate against.
 # other_software: results from commercial programs on the same problem, for
 #   comparison only (not the target).
@@ -19,7 +21,7 @@
 cases:
   - id: fk77_dry
     model: cases/fredlund_krahn_1977.yaml
-    pore_pressure: dry
+    water: null   # dry
     slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}   # ft, given in FK77
     reference_fs:   # FK77
       ordinary: 1.928
@@ -31,7 +33,7 @@ cases:
 
   - id: fk77_ru
     model: cases/fredlund_krahn_1977.yaml
-    pore_pressure: {ru: 0.25}
+    water: {ru: 0.25}
     slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}
     reference_fs:   # FK77
       ordinary: 1.607
@@ -46,7 +48,7 @@ cases:
 
   - id: fk77_water_table
     model: cases/fredlund_krahn_1977.yaml
-    pore_pressure:
+    water:
       piezometric_line: null   # OPEN: coordinates not printed in either manual; digitize from FK77
     slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}
     reference_fs:   # FK77
@@ -59,7 +61,7 @@ cases:
 
   - id: acads_1a
     model: cases/acads_1a.yaml
-    pore_pressure: dry
+    water: null   # dry
     slip_surface: search
     search_hint:   # Slide's centre grid, m: x 22.8-43.7, y 42.3-62.6
       grid: {x: [22.8, 43.7], y: [42.3, 62.6]}
@@ -72,7 +74,7 @@ cases:
 
   - id: acads_1c
     model: cases/acads_1c.yaml
-    pore_pressure: dry
+    water: null   # dry
     slip_surface: search
     reference_fs: 1.39   # ACADS referee, as quoted by GEO (the SLIDE manual prints 1.65, apparently copied from 1(b))
     other_software:
