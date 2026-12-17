@@ -712,13 +712,25 @@ STAGES = [
             (
                 8,
                 "Bishop simplified",
-                "planned",
+                "done",
                 "Bishop's simplified method for one circle.",
                 [
                     "F appears on both sides of the equation, so it is found by iteration starting from the ordinary "
                     "method's F: tolerance 10<super>-4</super>, at most 100 iterations, and the number used is "
                     "reported.",
-                    "Warn when m<sub>α</sub> drops below 0.2 on any slice.",
+                    "<b>Built:</b> bishop_simplified(slices) in slope/methods/bishop.py. It returns F, the "
+                    "iterations used, m<sub>α</sub> and the normal force on each base, warnings, and the same "
+                    "slice-by-slice table as the ordinary method.",
+                    "<b>Warnings:</b> m<sub>α</sub> below 0.2 on any slice; m<sub>α</sub> at or below zero, where "
+                    "F has no physical meaning even if the iteration settles on a value; no convergence in 100 "
+                    "iterations; and an iteration that breaks down (F reported as not a number).",
+                    "<b>Checked:</b> Fredlund and Krahn 2.076 dry and 1.759 with r<sub>u</sub> = 0.25, against "
+                    "2.080 and 1.766. On Slide's critical circles for ACADS 1(a) and 1(c) it gives 0.986 and 1.404, "
+                    "against Slide's 0.987 and 1.405. Each converges in 4 to 6 iterations, and Bishop is above the "
+                    "ordinary method every time.",
+                    "Also tested: with φ = 0 it equals the ordinary method exactly; F does not depend on the "
+                    "starting guess; every slice is in vertical equilibrium at the answer; the infinite-slope "
+                    "value for a cohesionless slope; mirroring the slope changes nothing.",
                 ],
             ),
             (
@@ -881,8 +893,8 @@ def story() -> list:
         Image(str(FIG_SLOPE), width=6.4 * inch, height=6.4 * inch * 4.3 / 7.4),
         P(
             "The project's first example slope, read from examples/homogeneous_dry.yaml, with one trial slip circle "
-            "cut into slices by the program (step 6). Its factor of safety by the ordinary method (step 7) is 1.685; "
-            "Bishop and Spencer come next.",
+            "cut into slices by the program (step 6). Its factor of safety is 1.685 by the ordinary method (step 7) "
+            "and 1.736 by Bishop's simplified method (step 8); Spencer comes next.",
             "small",
         ),
         PageBreak(),
@@ -1099,7 +1111,7 @@ def story() -> list:
                         "Solve",
                         "Factor of safety of one circle by the ordinary method, Bishop simplified and Spencer.",
                         "slope/methods/",
-                        "Step 7 built; steps 8–10 planned",
+                        "Steps 7–8 built; 9–10 planned",
                     ],
                     [
                         "Search",
@@ -1235,10 +1247,11 @@ def story() -> list:
             [
                 P(
                     "For now the program loads a slope, cuts a trial circle into slices and finds its factor of "
-                    "safety by the ordinary method. In Python:"
+                    "safety by the ordinary method and Bishop's simplified method. In Python:"
                 ),
                 Paragraph(
-                    "from slope import Circle, load_model, ordinary_method, slice_circle<br/>"
+                    "from slope import Circle, load_model, slice_circle<br/>"
+                    "from slope import bishop_simplified, ordinary_method<br/>"
                     "from slope.plot import plot_cross_section<br/>"
                     "<br/>"
                     'm = load_model("validation/cases/fredlund_krahn_1977.yaml")<br/>'
@@ -1248,6 +1261,8 @@ def story() -> list:
                     "r = ordinary_method(s)<br/>"
                     "r.fs" + "&nbsp;" * 22 + "# 1.927 (Fredlund and Krahn: 1.928)<br/>"
                     "print(r.table())" + "&nbsp;" * 10 + "# the calculation slice by slice<br/>"
+                    "b = bishop_simplified(s)<br/>"
+                    "b.fs, b.iterations" + "&nbsp;" * 8 + "# 2.076 in 4 iterations (F&amp;K: 2.080)<br/>"
                     "plot_cross_section(m, s)&nbsp;&nbsp;# the slope and its slices<br/>"
                     "<br/>"
                     'w = load_model("examples/water_and_surcharge.yaml")<br/>'

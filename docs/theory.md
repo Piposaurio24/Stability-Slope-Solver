@@ -66,9 +66,22 @@ Vertical equilibrium of each slice, horizontal interslice forces, and overall mo
 
   m_α = cos α + (sin α tan φ′) / F
 
-F appears on both sides. Iterate: start from the ordinary-method F, compute the right-hand side, and repeat until |F_new − F_old| < 1e-4, stopping after 100 iterations. Report how many it took; it normally converges in a few.
+F appears on both sides. Iterate: start from the ordinary-method F, compute the right-hand side, and repeat until |F_new − F_old| < 1e-4, stopping after 100 iterations. Report how many it took; it normally converges in a few. (`bishop_simplified(slices)`, `src/slope/methods/bishop.py`; W includes the surcharge Q.)
 
-Watch m_α: where it gets small (below about 0.2, Whitman & Bailey 1967), usually at the toe where α is steeply negative, N′ blows up and F is unreliable. Warn rather than hide it.
+The normal force on each base comes from the same vertical equilibrium: N′ m_α = W − u b − c′ l sin α / F. Unlike the ordinary method, there is only one form under pore pressure: u b is taken off the weight, because u l acts normal to the base and its vertical part is u l cos α = u b.
+
+Watch m_α: where it gets small (below about 0.2, Whitman & Bailey 1967), usually at the toe where α is steeply negative, N′ blows up and F is unreliable. Warn rather than hide it. Where m_α is zero or negative, N′ has the wrong sign and F means nothing, even though the iteration can settle on a value (a two-slice example in the tests settles on F = 0.41 with m_α = −1.59). If the iteration produces a negative F it stops, and F is reported as not a number.
+
+**What the solver gets** (30 slices; the published values are in `validation/benchmarks.yaml`):
+
+| Circle | Ordinary | Bishop | Published Bishop |
+|---|---|---|---|
+| Fredlund & Krahn, dry | 1.927 | 2.076 | 2.080 (F&K), 2.079 (Slide) |
+| Fredlund & Krahn, rᵤ = 0.25 | 1.605 | 1.759 | 1.766 (F&K), 1.763 (Slide) |
+| ACADS 1(a), Slide's critical circle | 0.954 | 0.986 | 0.987 (Slide) |
+| ACADS 1(c), Slide's critical circle | 1.263 | 1.404 | 1.405 (Slide) |
+
+Each converges in 4 to 6 iterations, and Bishop is above the ordinary method every time. Tests also check that with φ = 0 Bishop reduces to the ordinary method exactly (m_α = cos α, so c′ b / m_α = c′ l), that F does not depend on where the iteration starts, and that every slice is in vertical equilibrium at the answer.
 
 ## Janbu simplified (check only)
 

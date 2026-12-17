@@ -27,6 +27,7 @@ from typing import Literal
 import numpy as np
 
 from ..slices import Slices
+from ._table import format_table
 
 Form = Literal["fellenius", "effective_weight"]
 FORMS = ("fellenius", "effective_weight")
@@ -65,15 +66,8 @@ class OrdinaryResult:
             ("c_l+N_tan_phi", "lb/ft", 14, 0, shear),
             ("W_sin_alpha", "lb/ft", 12, 0, load * np.sin(s.alpha)),
         ]
-        lines = [
-            " ".join(f"{head:>{w}}" for head, _, w, _, _ in columns),
-            " ".join(f"{unit:>{w}}" for _, unit, w, _, _ in columns),
-            *(" ".join(f"{v[i]:>{w}.{d}f}" for _, _, w, d, v in columns) for i in range(s.n)),
-            " ".join(["sum", *(" " * w for _, _, w, _, _ in columns[1:-2])])
-            + f" {self.resisting:>14.0f} {self.driving:>12.0f}",
-            f"F = {self.resisting:.0f} / {self.driving:.0f} = {self.fs:.4f}",
-        ]
-        return "\n".join(lines)
+        sums = {"c_l+N_tan_phi": self.resisting, "W_sin_alpha": self.driving}
+        return format_table(columns, sums, f"F = {self.resisting:.0f} / {self.driving:.0f} = {self.fs:.4f}")
 
 
 def ordinary_method(slices: Slices, form: Form = "fellenius") -> OrdinaryResult:

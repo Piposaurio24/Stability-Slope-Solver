@@ -22,7 +22,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 
 **Stage 3 · Build the solvers**
 - [ ] 7. Ordinary method: written and checked against Fredlund & Krahn; hand calculation still to compare
-- [ ] 8. Bishop simplified
+- [x] 8. Bishop simplified
 - [ ] 9. Spencer
 - [ ] 10. Solver tests
 
@@ -77,10 +77,10 @@ pip install -e ".[dev]"
 pytest
 ```
 
-For now the program loads a slope, cuts a trial circle into slices and finds its factor of safety by the ordinary method; Bishop and Spencer come next.
+For now the program loads a slope, cuts a trial circle into slices and finds its factor of safety by the ordinary method and Bishop's simplified method; Spencer comes next.
 
 ```python
-from slope import Circle, load_model, ordinary_method, slice_circle
+from slope import Circle, bishop_simplified, load_model, ordinary_method, slice_circle
 from slope.plot import plot_cross_section
 
 m = load_model("validation/cases/fredlund_krahn_1977.yaml")
@@ -89,6 +89,8 @@ s.weight.sum()  # 257,479 lb/ft
 r = ordinary_method(s)
 r.fs  # 1.927 (Fredlund & Krahn: 1.928)
 print(r.table())  # the calculation slice by slice
+b = bishop_simplified(s)
+b.fs, b.iterations  # 2.076 in 4 iterations (Fredlund & Krahn: 2.080)
 plot_cross_section(m, s)
 ```
 
