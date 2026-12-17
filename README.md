@@ -24,7 +24,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 - [ ] 7. Ordinary method: written and checked against Fredlund & Krahn; hand calculation still to compare
 - [x] 8. Bishop simplified
 - [x] 9. Spencer
-- [ ] 10. Solver tests
+- [x] 10. Solver tests
 
 **Stage 4 · Search, validate and chart**
 - [ ] 11. Critical surface search

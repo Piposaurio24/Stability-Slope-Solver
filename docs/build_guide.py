@@ -761,13 +761,25 @@ STAGES = [
             (
                 10,
                 "Solver tests",
-                "planned",
+                "done",
                 "Tests that pin down the three methods.",
                 [
                     "A φ = 0 slope matches Taylor's chart within 2%.",
                     "Bishop ≥ ordinary method in typical cases; Spencer within about 2% of Bishop on circles.",
                     "With φ = 0, the factor of safety scales linearly with c.",
                     "The hand-calculation case from step 7, and Spencer at θ = 0 against Bishop (step 1's finding).",
+                    "<b>Taylor's chart:</b> his values for φ = 0 toe circles (0.191 at 60° down to 0.145 at 15°) were "
+                    "checked by an independent exact-arc calculation, since the sources found show the chart only as "
+                    "a picture. The solver's best toe circle matches at 60°, 45°, 30° and 15° to 0.1%, and a free "
+                    "search on a 60° slope finds the toe circle, 0.191.",
+                    "<b>Steep slopes:</b> above about 60° Taylor's toe circle runs on under the ground in front of the "
+                    "toe. The solver keeps that soil in the mass, so its lowest F is 2.5% higher than Taylor's at 75° "
+                    "and 11% on a vertical cut. Noted as an open item for step 11 and a known limitation.",
+                    "<b>Typical circles:</b> on 120 random circles over the six slopes, Bishop is never below the "
+                    "ordinary method and Spencer is within 2.8% of Bishop; the tests allow 3%. With φ = 0 all three "
+                    "agree; F depends only on c / (γH), φ and the shape. These tests found one bug: Spencer's root "
+                    "finder stopped with scipy's error on a circle with no solution, instead of saying so.",
+                    "The hand-calculation test (step 7) is in place and runs once its value is filled in.",
                 ],
             ),
         ],
@@ -778,8 +790,9 @@ STAGES = [
                 "All tests pass in CI",
                 "Taylor's chart case within 2%",
             ],
-            "Where it stands: the first two are met. All three methods run on every benchmark circle (Fredlund and "
-            "Krahn, and Slide's ACADS circles), and all tests pass in CI. The Taylor's chart case comes in step 10.",
+            "Where it stands: all three are met. All three methods run on every benchmark circle (Fredlund and "
+            "Krahn, and Slide's ACADS circles), all tests pass in CI, and Taylor's chart is matched within 0.2% "
+            "up to 60° (step 10).",
         ),
     },
     {
@@ -899,7 +912,7 @@ def story() -> list:
         P("Slope Stability Solver", "title"),
         P("A guide to what the project does, why, and how it was built", "subtitle"),
         P(
-            f"Status: stages 1 and 2 of 5 · {done} of {len(all_steps)} steps done, {in_progress} in progress · "
+            f"Status: stages 1–3 of 5 · {done} of {len(all_steps)} steps done, {in_progress} in progress · "
             f"{today:%B} {today.day}, {today.year}",
             "subtitle",
         ),
@@ -1330,6 +1343,10 @@ def story() -> list:
                 "Real slides are three-dimensional, and 2D analysis is usually somewhat conservative.",
                 "<b>Circular slip surfaces only.</b> Slides along a weak thin layer follow non-circular surfaces, "
                 "which this solver will not find; its factor of safety can then be too high.",
+                "<b>Very steep slopes.</b> The sliding mass is everything between the circle's two crossings of "
+                "the ground. Above about 60° the critical circle would run on under the ground in front of the toe, "
+                "so the solver's lowest factor of safety is higher than Taylor's: 2.5% at 75°, 11% on a vertical "
+                "cut. Unconservative; an exit point at the toe would fix it (an open item for step 11).",
                 "<b>Limit equilibrium.</b> It finds the factor of safety, not how far the slope moves. One factor "
                 "of safety applies to every slice.",
                 "<b>Drained strength by default.</b> Soils are described by c′ and φ′. A short-term undrained "

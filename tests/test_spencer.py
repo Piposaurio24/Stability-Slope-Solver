@@ -180,6 +180,19 @@ def test_symmetric_mass_has_no_answer():
         spencer(slice_circle(m, Circle(0, 5, 10)))
 
 
+def test_no_crossing_short_of_the_singular_angle():
+    """A shallow sliver (F about 7.35) where F_f and F_m only meet next to |alpha - theta| = 90 degrees.
+
+    Found by the step 10 tests: brentq used to stop there with scipy's own error.
+    """
+    s = slice_circle(
+        load_model(ROOT / "validation" / "cases" / "acads_1a.yaml"),
+        Circle(152.85169803594422, 201.32018577191627, 88.52516949729228),
+    )
+    with pytest.raises(SpencerError, match="no interslice angle"):
+        spencer(s)
+
+
 def test_table_lists_every_slice():
     r = spencer(slice_circle(load_model(FK77), FK77_CIRCLE, 5))
     lines = r.table().splitlines()

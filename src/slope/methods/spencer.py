@@ -190,7 +190,10 @@ def _find_theta(gap, lo: float, hi: float) -> float:
             last_theta, last_value = previous[side]
             if np.isfinite(value) and np.isfinite(last_value) and np.sign(value) != np.sign(last_value):
                 a, b = sorted((last_theta, theta))
-                return float(brentq(gap, a, b, xtol=1e-12))
+                try:
+                    return float(brentq(gap, a, b, xtol=1e-12))
+                except ValueError:  # gap has no value somewhere inside (near |alpha - theta| = 90 degrees)
+                    pass
             previous[side] = (theta, value)
         if not moved:
             raise SpencerError("no interslice angle makes force and moment equilibrium give the same F on this circle")

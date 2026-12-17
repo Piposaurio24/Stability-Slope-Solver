@@ -135,6 +135,18 @@ ACADS 1(c) is the one case more than 2% from Bishop (2.2%), and Slide shows the 
 - **Linearity:** with φ = 0, every term is proportional to c, so doubling c doubles F.
 - **Ordering:** Bishop ≥ ordinary method in typical cases; Spencer within about 2% of Bishop.
 
+`tests/test_solvers.py` holds these; the θ = 0 checks on Spencer and the hand calculation are in the per-method test files.
+
+**Taylor's values.** Taylor's table for φ = 0 gives m for the critical toe circle: 0.261 (90°), 0.219 (75°), 0.191 (60°), 0.181 (53°), 0.170 (45°), 0.156 (30°), 0.145 (15°). The online sources found only reproduce the chart as a picture, so these were checked by an independent calculation, outside the solver: for φ = 0, F = c R² Δ / (γ · moment of the mass about the centre), with the mass bounded by the exact arc from the toe to the crest, minimised over the centre. It gives 0.2610, 0.2191, 0.1906, 0.1803, 0.1704, 0.1556 and 0.1445, Taylor's numbers to rounding (and γH_c/c = 3.83 for the vertical cut, Fellenius's classic result).
+
+**What the solver gets.** The lowest F over toe circles matches Taylor within 2% at 60°, 45°, 30° and 15° (to 0.1% in fact), and a free search over (x_c, y_c, R) on a 60° slope with a firm base at toe level finds the toe circle, 0.191. Below 53° a free search can beat the toe circle: at 45° with the base at toe level it finds 0.165, a circle tangent to the base just inside the toe. Taylor's notes say the same: his critical toe circles below 53° "are not necessarily the most critical circles that exist".
+
+**Steep slopes.** Above about 60°, Taylor's critical toe circle has its centre in front of the toe, so the full circle runs on under the ground in front; his sliding mass stops at the toe. The solver takes the mass between the circle's two crossings of the ground, so it would include that lens of soil, which resists. Its best circles therefore just touch the ground in front of the toe, and its lowest F is higher than Taylor's: by 2.5% at 75° and 11% on a vertical cut (γH_c/c = 4.25 against 3.83). Up to 60° the two agree within 0.2%. This is unconservative on very steep slopes; an option to let the surface leave the ground at a given exit point (the toe) would fix it. Programs that take the whole mass between the two crossings have the same behaviour.
+
+**Typical circles.** On 120 random circles over the six example and benchmark slopes, where no method warns, Bishop is never below the ordinary method (median 3% above), and Spencer is within 2.8% of Bishop. The tests allow 3% for Spencer, since "about 2%" is a rule of thumb. One of those circles, a shallow sliver with F ≈ 7.35, has no Spencer solution: F_f and F_m only meet next to |α − θ| = 90°. Finding it fixed a bug: the root finder used to stop there with scipy's own error instead of saying so.
+
+**Properties of every method.** With φ = 0 all three give the same F, and it doubles when c doubles. F depends only on c / (γ H), φ and the shape: doubling every length and c, or γ and c, leaves it unchanged to 1e-8. A larger φ always gives a larger F.
+
 ## Pore pressure and loads (step 5)
 
 Each slice gets its pore pressure u at the middle of its base, from one of three options in the input file's `water` block (`SlopeModel.pore_pressure`):
