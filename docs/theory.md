@@ -99,23 +99,35 @@ The interslice resultant Q acts at one angle θ for every slice. Equilibrium of 
 
   Q = [ c′ l / F + (W cos α − u l) tan φ′ / F − W sin α ] / [ cos(α − θ) · (1 + tan(α − θ) tan φ′ / F) ]
 
-Q is the net interslice force on the slice (the difference between its two sides), which is why the sums below must be zero over the whole mass.
+Q is the net interslice force on the slice (the difference between its two sides), which is why the sums below must be zero over the whole mass. It acts along the direction of sliding, tilted down by θ, through the middle of the base (where W, N and S also act). With that convention the normal equation gives N′ = W cos α − Q sin(α − θ) − u l. θ is positive when the interslice forces point down in the direction of sliding, roughly parallel to the slope face, which is the usual case.
 
 - **Force equilibrium:** Σ Q = 0 (horizontal and vertical reduce to the same equation because θ is constant)
-- **Moment equilibrium about the centre:** Σ Q cos(α − θ) = 0
+- **Moment equilibrium about the centre:** Σ Q cos(α − θ) = 0 (Q's line passes through the base middle, at distance R from the centre; only its part along the tangent has a moment)
 
-Solution procedure:
+Solution procedure (`spencer(slices)`, `src/slope/methods/spencer.py`):
 
-1. For each trial θ, solve Σ Q = 0 for F, giving F_f(θ), and solve Σ Q cos(α − θ) = 0 for F, giving F_m(θ). Each is a one-variable root find (`scipy.optimize.brentq`).
-2. F_m changes little with θ; F_f changes a lot. Find the θ where F_f(θ) = F_m(θ), with another root find. That F and θ are Spencer's answer.
-3. Recover the interslice forces by adding up Q from the toe, and check that the line of thrust (where they act) stays inside the slices. Flag it if it doesn't: the solution is then not physically acceptable.
+1. For each trial θ, solve Σ Q = 0 for F, giving F_f(θ), and solve Σ Q cos(α − θ) = 0 for F, giving F_m(θ). Both rearrange to F = Σ (A w / m) / Σ (D w / m), with A = c′ l + (W cos α − u l) tan φ′, D = W sin α, m = cos(α − θ) + sin(α − θ) tan φ′ / F, and w = 1 (force) or cos(α − θ) (moment). So each is a fixed-point iteration like Bishop's, started from Bishop's F, with a bracketed root find (`scipy.optimize.brentq`) as the fallback. `force_fs(slices, θ)` and `moment_fs(slices, θ)` expose them.
+2. F_m changes little with θ; F_f changes a lot. Find the θ where F_f(θ) = F_m(θ) with another `brentq`, bracketed by stepping out from θ = 0 in 2.5° steps (θ must keep every |α − θ| below 90°). That F and θ are Spencer's answer. If F_f and F_m never cross, there is no Spencer solution and the solver says so; in tests on random circles this happened only for degenerate ones (F in the thousands, or a shallow sliver with F ≈ 20).
+3. Recover the interslice forces Z by adding up Q from the left end (Z = 0 at both ends, positive in compression). Every other force on a slice passes through the middle of its base, so the two interslice forces on a slice must have no moment about that point. Starting from the left end, this gives where each Z acts: the **line of thrust**.
+4. Flag tension between slices, and a line of thrust outside a slice (below the base or above the ground), where |Z| is at least 5% of its largest value. Near the ends Z is close to zero and the thrust position is ill-defined, so those edges are not checked. A flagged solution is not physically acceptable there; F may still be a fair estimate, and tension near the crest of a cohesive slope usually means a tension crack.
 
 Two checks for free, worth turning into unit tests. The algebra was checked by hand:
 
 - F_m(θ = 0) equals Bishop simplified.
 - F_f(θ = 0) equals Janbu simplified uncorrected (F₀).
 
-On circular surfaces, Spencer and Bishop usually agree within about 2%.
+Both hold to 1e-9 in the tests. On circular surfaces, Spencer and Bishop usually agree within about 2%.
+
+**What the solver gets** (30 slices):
+
+| Circle | Bishop | Spencer | θ | Published Spencer |
+|---|---|---|---|---|
+| Fredlund & Krahn, dry | 2.076 | 2.072 | 14.6° | 2.073 (F&K), 2.075 (Slide) |
+| Fredlund & Krahn, rᵤ = 0.25 | 1.759 | 1.757 | 14.1° | 1.761 (F&K), 1.760 (Slide) |
+| ACADS 1(a), Slide's Bishop circle | 0.986 | 0.986 | 23.2° | 0.986 (Slide, its Spencer circle) |
+| ACADS 1(c), Slide's Bishop circle | 1.404 | 1.373 | 21.3° | 1.375 (Slide, its Spencer circle) |
+
+ACADS 1(c) is the one case more than 2% from Bishop (2.2%), and Slide shows the same gap. In the middle of these masses the line of thrust sits near a third of the slice height, the classic result. On the Fredlund & Krahn circle the first edge at the crest is in slight tension (under the 5% threshold, so not flagged) and the crest slice has a small negative N′, which is reported. The cohesive homogeneous slope in `examples/` is flagged for tension near its crest (F = 1.733).
 
 ## Tests from theory (step 10)
 

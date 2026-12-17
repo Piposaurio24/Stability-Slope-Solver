@@ -104,6 +104,12 @@ class Slices:
     surcharge: np.ndarray  # Q, surface load on the slice, lb/ft
     pore_pressure: np.ndarray  # u at the base, psf
     soils: tuple[Soil, ...]  # the soil at each base
+    ground_at_edges: np.ndarray | None = None  # ground elevation at the n + 1 edges, ft (Spencer's line of thrust)
+
+    @property
+    def edges(self) -> np.ndarray:
+        """x of the n + 1 slice edges, ft."""
+        return np.r_[self.x_left, self.x_right[-1]]
 
     @property
     def n(self) -> int:
@@ -189,6 +195,7 @@ def slice_circle(model: SlopeModel, circle: Circle, n_slices: int = 30) -> Slice
         surcharge=surcharge,
         pore_pressure=np.asarray(model.pore_pressure(x, y_base), dtype=float),
         soils=tuple(model.soil_at(xi, yi) for xi, yi in zip(x, y_base, strict=True)),
+        ground_at_edges=np.asarray(model.ground_elevation(edges), dtype=float),
     )
 
 

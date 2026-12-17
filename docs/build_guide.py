@@ -392,7 +392,7 @@ def pipeline_diagram() -> Table:
         ("Input", "Slope, soils;<br/>checked on load", True),
         ("Water, loads", "Pore pressure,<br/>surcharge", True),
         ("Slices", "Cut a circle<br/>into slices", True),
-        ("Solve", "OMS, Bishop,<br/>Spencer FS", False),
+        ("Solve", "OMS, Bishop,<br/>Spencer FS", True),
         ("Search", "Find the<br/>lowest FS", False),
         ("Report", "Table, figures,<br/>command line", False),
     ]
@@ -736,12 +736,26 @@ STAGES = [
             (
                 9,
                 "Spencer",
-                "planned",
+                "done",
                 "The factor of safety and interslice angle θ that satisfy both force and moment equilibrium.",
                 [
                     "Find θ where the force and moment factors of safety match (scipy's root finders).",
                     "Recover the interslice forces.",
                     "Check that the line of thrust stays inside the slices, and flag it if it doesn't.",
+                    "<b>Built:</b> spencer(slices) in slope/methods/spencer.py. For each θ, the force and moment "
+                    "factors of safety are fixed-point iterations like Bishop's, with brentq as a fallback; brentq "
+                    "then finds the θ where they agree. About 6 ms a circle, fast enough for the search.",
+                    "<b>Returns</b> F, θ, the net interslice force on each slice, the force Z at each edge, the line "
+                    "of thrust and its height as a fraction of the edge. Tension between slices and a line of thrust "
+                    "outside a slice are flagged where |Z| is at least 5% of its largest value (near the ends the "
+                    "position is ill-defined).",
+                    "<b>Checked:</b> Fredlund and Krahn 2.072 dry and 1.757 with r<sub>u</sub> = 0.25, against 2.073 "
+                    "and 1.761. On Slide's ACADS circles 0.986 and 1.373, against Slide's 0.986 and 1.375. The "
+                    "moment equation at θ = 0 is Bishop and the force equation is Janbu's uncorrected F<sub>0</sub>, "
+                    "both to 10<super>-9</super>; every slice is in force equilibrium at the answer; the line of "
+                    "thrust sits near a third of the height mid-mass. ACADS 1(c) is 2.2% below Bishop, as in Slide.",
+                    "On 2,600 random circles it either solved, with both equations met to 10<super>-10</super>, or "
+                    "said why not; the two with no θ were degenerate (F in the thousands, or a thin sliver).",
                 ],
             ),
             (
@@ -893,8 +907,8 @@ def story() -> list:
         Image(str(FIG_SLOPE), width=6.4 * inch, height=6.4 * inch * 4.3 / 7.4),
         P(
             "The project's first example slope, read from examples/homogeneous_dry.yaml, with one trial slip circle "
-            "cut into slices by the program (step 6). Its factor of safety is 1.685 by the ordinary method (step 7) "
-            "and 1.736 by Bishop's simplified method (step 8); Spencer comes next.",
+            "cut into slices by the program (step 6). Its factor of safety is 1.685 by the ordinary method (step 7), "
+            "1.736 by Bishop's simplified method (step 8) and 1.733 by Spencer's method (step 9).",
             "small",
         ),
         PageBreak(),
@@ -1074,7 +1088,7 @@ def story() -> list:
             [
                 P("3. How the project works", "h1"),
                 P(
-                    "The solver is a short pipeline: each stage builds on the one before. The shaded box is built; "
+                    "The solver is a short pipeline: each stage builds on the one before. The shaded boxes are built; "
                     "the rest are planned."
                 ),
                 Spacer(1, 4),
@@ -1111,7 +1125,7 @@ def story() -> list:
                         "Solve",
                         "Factor of safety of one circle by the ordinary method, Bishop simplified and Spencer.",
                         "slope/methods/",
-                        "Steps 7–8 built; 9–10 planned",
+                        "Built (steps 7–9); tests in step 10",
                     ],
                     [
                         "Search",
@@ -1247,11 +1261,11 @@ def story() -> list:
             [
                 P(
                     "For now the program loads a slope, cuts a trial circle into slices and finds its factor of "
-                    "safety by the ordinary method and Bishop's simplified method. In Python:"
+                    "safety by the ordinary method, Bishop's simplified method and Spencer's method. In Python:"
                 ),
                 Paragraph(
                     "from slope import Circle, load_model, slice_circle<br/>"
-                    "from slope import bishop_simplified, ordinary_method<br/>"
+                    "from slope import bishop_simplified, ordinary_method, spencer<br/>"
                     "from slope.plot import plot_cross_section<br/>"
                     "<br/>"
                     'm = load_model("validation/cases/fredlund_krahn_1977.yaml")<br/>'
@@ -1263,6 +1277,8 @@ def story() -> list:
                     "print(r.table())" + "&nbsp;" * 10 + "# the calculation slice by slice<br/>"
                     "b = bishop_simplified(s)<br/>"
                     "b.fs, b.iterations" + "&nbsp;" * 8 + "# 2.076 in 4 iterations (F&amp;K: 2.080)<br/>"
+                    "sp = spencer(s)<br/>"
+                    "sp.fs, sp.theta_degrees&nbsp;&nbsp;&nbsp;# 2.072 at 14.6° (F&amp;K: 2.073)<br/>"
                     "plot_cross_section(m, s)&nbsp;&nbsp;# the slope and its slices<br/>"
                     "<br/>"
                     'w = load_model("examples/water_and_surcharge.yaml")<br/>'
