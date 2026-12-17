@@ -393,7 +393,7 @@ def pipeline_diagram() -> Table:
         ("Water, loads", "Pore pressure,<br/>surcharge", True),
         ("Slices", "Cut a circle<br/>into slices", True),
         ("Solve", "OMS, Bishop,<br/>Spencer FS", True),
-        ("Search", "Find the<br/>lowest FS", False),
+        ("Search", "Find the<br/>lowest FS", True),
         ("Report", "Table, figures,<br/>command line", False),
     ]
     row = []
@@ -801,7 +801,7 @@ STAGES = [
             (
                 11,
                 "Critical surface search",
-                "planned",
+                "done",
                 "Find the circle with the lowest factor of safety.",
                 [
                     "A grid of centres × radii, keeping the lowest factor of safety; then refine the best few with "
@@ -809,6 +809,21 @@ STAGES = [
                     "Limits on the entry and exit points and a minimum slip depth, so sandy slopes don't return "
                     "trivial shallow circles.",
                     "Print the run time per case.",
+                    "<b>Built:</b> critical_circle(model, method) in slope/search.py. By default 12 × 12 centres "
+                    "above the slope face, 12 radii each, chosen by where the circle bottoms out; then Nelder–Mead "
+                    "from the three best, well-separated grid circles. Spencer uses Bishop for the grid and the "
+                    "first refinement, then refines with Spencer: its critical circle lies next to Bishop's at a "
+                    "fraction of the cost. A warning if the best grid centre is on the grid's edge.",
+                    "<b>Limits:</b> a minimum depth of the mass (default 5% of the slope height), and x ranges for "
+                    "the entry and exit points. On a sand slope with no limit the search finds the infinite-slope "
+                    "value on a circle under 1 ft deep, which the default prevents.",
+                    "<b>Results:</b> ACADS 1(a) 0.986 (Bishop) and 0.985 (Spencer), against Slide's 0.987 and 0.986 "
+                    "and the referee's 1.00; ACADS 1(c) 1.403 and 1.372, against 1.405, 1.375 and 1.39. It also "
+                    "finds Taylor's 0.191 on a 60° slope.",
+                    "<b>Run time:</b> about 2,300 circles, 3–4 s for Bishop and 4–8 s for Spencer per case, shown "
+                    "by summary(). Slicing was made twice as fast for this.",
+                    "<b>Steep slopes</b> stay a known limitation (decided in step 11): the solver keeps the soil in "
+                    "front of the toe in the mass, as Slide does.",
                 ],
             ),
             (
@@ -1145,7 +1160,7 @@ def story() -> list:
                         "Search",
                         "Try many circles and refine the one with the lowest factor of safety.",
                         "slope/search.py",
-                        "Step 11",
+                        "Built (step 11)",
                     ],
                     [
                         "Report",
@@ -1274,12 +1289,12 @@ def story() -> list:
         KeepTogether(
             [
                 P(
-                    "For now the program loads a slope, cuts a trial circle into slices and finds its factor of "
-                    "safety by the ordinary method, Bishop's simplified method and Spencer's method. In Python:"
+                    "The program loads a slope, finds the factor of safety of a trial circle by the three methods, "
+                    "and searches for the critical circle. In Python:"
                 ),
                 Paragraph(
                     "from slope import Circle, load_model, slice_circle<br/>"
-                    "from slope import bishop_simplified, ordinary_method, spencer<br/>"
+                    "from slope import bishop_simplified, critical_circle, ordinary_method, spencer<br/>"
                     "from slope.plot import plot_cross_section<br/>"
                     "<br/>"
                     'm = load_model("validation/cases/fredlund_krahn_1977.yaml")<br/>'
@@ -1294,6 +1309,10 @@ def story() -> list:
                     "sp = spencer(s)<br/>"
                     "sp.fs, sp.theta_degrees&nbsp;&nbsp;&nbsp;# 2.072 at 14.6° (F&amp;K: 2.073)<br/>"
                     "plot_cross_section(m, s)&nbsp;&nbsp;# the slope and its slices<br/>"
+                    "<br/>"
+                    'a = load_model("validation/cases/acads_1a.yaml")<br/>'
+                    'c = critical_circle(a, "bishop")<br/>'
+                    "print(c.summary())&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# F = 0.986 (referee 1.00)<br/>"
                     "<br/>"
                     'w = load_model("examples/water_and_surcharge.yaml")<br/>'
                     "w.pore_pressure(60, 5)&nbsp;&nbsp;&nbsp;&nbsp;# 436.8 psf: 7 ft below the line",
@@ -1310,7 +1329,7 @@ def story() -> list:
                         [
                             "src/slope/",
                             "The package: soils, geometry, water, loads, inputs (file format and checks), slices, "
-                            "methods/ (oms, bishop, spencer), search, plot. Modules for later steps are placeholders.",
+                            "methods/ (oms, bishop, spencer), search, plot (a first version; step 13 adds the rest).",
                         ],
                         [
                             "examples/",
@@ -1346,7 +1365,7 @@ def story() -> list:
                 "<b>Very steep slopes.</b> The sliding mass is everything between the circle's two crossings of "
                 "the ground. Above about 60° the critical circle would run on under the ground in front of the toe, "
                 "so the solver's lowest factor of safety is higher than Taylor's: 2.5% at 75°, 11% on a vertical "
-                "cut. Unconservative; an exit point at the toe would fix it (an open item for step 11).",
+                "cut. Unconservative; an exit point at the toe would fix it. Kept as a version 1 limit in step 11.",
                 "<b>Limit equilibrium.</b> It finds the factor of safety, not how far the slope moves. One factor "
                 "of safety applies to every slice.",
                 "<b>Drained strength by default.</b> Soils are described by c′ and φ′. A short-term undrained "

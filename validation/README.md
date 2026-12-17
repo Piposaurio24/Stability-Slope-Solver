@@ -21,9 +21,9 @@ Fredlund & Krahn give a factor of safety per method on one fixed circle, so thos
 
 - **Fredlund & Krahn water table.** Neither verification manual prints the piezometric line's coordinates. Digitize them from the original paper (doi:10.1139/t77-045), then fill in `piezometric_line`.
 
-- **Very steep slopes** (step 10). Above about 60° Taylor's critical toe circle runs on under the ground in front of the toe, and the solver, which takes the whole mass between the circle's two ground crossings, gives a lowest F 2.5% (75°) to 11% (vertical cut) higher than Taylor's. None of the benchmarks is that steep. Decide in step 11 whether to add an exit point that cuts the surface off at the toe. See [docs/theory.md](../docs/theory.md), step 10.
-
 ## Settled
+
+- **Very steep slopes** (found in step 10, decided in step 11). Above about 60° Taylor's critical toe circle runs on under the ground in front of the toe, and the solver, which takes the whole mass between the circle's two ground crossings, gives a lowest F 2.5% (75°) to 11% (vertical cut) higher than Taylor's. None of the benchmarks is that steep, and Slide treats a circle the same way, so this stays a known limitation of version 1 rather than adding an exit point at the toe. See [docs/theory.md](../docs/theory.md), step 10.
 
 - **Ordinary method under pore pressure** (step 7). For `fk77_ru`, Fredlund & Krahn's 1.607 and Slide's 1.687 differ by 5% because they compute N′ differently: N′ = W cos α − u l gives 1.605, N′ = (W − u b) cos α gives 1.684. The solver offers both and defaults to the first, Fredlund & Krahn's, which is the reference value. See [docs/theory.md](../docs/theory.md).
 

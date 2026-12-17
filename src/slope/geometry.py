@@ -90,6 +90,14 @@ class SlopeModel:
         # Only reachable on the last layer's bottom, which is -inf.
         return len(self.layers) - 1
 
+    def layer_indices(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        """layer_index_at for many points at once (no check that they are below the ground)."""
+        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+        index = np.full(np.broadcast(x, y).shape, len(self.layers) - 1)
+        for i in reversed(range(len(self.layers) - 1)):  # the last layer's bottom is -inf
+            index = np.where(y > self.layers[i].bottom_elevation(x), i, index)
+        return index
+
     def soil_at(self, x: float, y: float) -> Soil:
         """The soil at point (x, y)."""
         return self.layers[self.layer_index_at(x, y)].soil
@@ -118,9 +126,13 @@ class SlopeModel:
             return w.ru * self.vertical_stress(x, y)
         return np.zeros(np.broadcast(np.asarray(x, dtype=float), y).shape)[()]
 
-    def surcharge_force(self, a: float, b: float) -> float:
+    def surcharge_force(self, a: float | np.ndarray, b: float | np.ndarray) -> float | np.ndarray:
         """Total vertical surface load (lb/ft) on the ground between x = a and x = b."""
-        return sum(load.force_on(a, b) for load in self.loads)
+        a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+        total = np.zeros(np.broadcast(a, b).shape)
+        for load in self.loads:
+            total += load.q * np.maximum(0.0, np.minimum(b, load.x_end) - np.maximum(a, load.x_start))
+        return total[()]
 
     def breakpoints(self) -> np.ndarray:
         """Every x where the ground, a layer boundary, the piezometric line or a load changes

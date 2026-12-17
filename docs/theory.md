@@ -141,7 +141,7 @@ ACADS 1(c) is the one case more than 2% from Bishop (2.2%), and Slide shows the 
 
 **What the solver gets.** The lowest F over toe circles matches Taylor within 2% at 60°, 45°, 30° and 15° (to 0.1% in fact), and a free search over (x_c, y_c, R) on a 60° slope with a firm base at toe level finds the toe circle, 0.191. Below 53° a free search can beat the toe circle: at 45° with the base at toe level it finds 0.165, a circle tangent to the base just inside the toe. Taylor's notes say the same: his critical toe circles below 53° "are not necessarily the most critical circles that exist".
 
-**Steep slopes.** Above about 60°, Taylor's critical toe circle has its centre in front of the toe, so the full circle runs on under the ground in front; his sliding mass stops at the toe. The solver takes the mass between the circle's two crossings of the ground, so it would include that lens of soil, which resists. Its best circles therefore just touch the ground in front of the toe, and its lowest F is higher than Taylor's: by 2.5% at 75° and 11% on a vertical cut (γH_c/c = 4.25 against 3.83). Up to 60° the two agree within 0.2%. This is unconservative on very steep slopes; an option to let the surface leave the ground at a given exit point (the toe) would fix it. Programs that take the whole mass between the two crossings have the same behaviour.
+**Steep slopes.** Above about 60°, Taylor's critical toe circle has its centre in front of the toe, so the full circle runs on under the ground in front; his sliding mass stops at the toe. The solver takes the mass between the circle's two crossings of the ground, so it would include that lens of soil, which resists. Its best circles therefore just touch the ground in front of the toe, and its lowest F is higher than Taylor's: by 2.5% at 75° and 11% on a vertical cut (γH_c/c = 4.25 against 3.83). Up to 60° the two agree within 0.2%. This is unconservative on very steep slopes; an option to let the surface leave the ground at a given exit point (the toe) would fix it. Programs that take the whole mass between the two crossings have the same behaviour. Decided in step 11: kept as a known limitation of version 1.
 
 **Typical circles.** On 120 random circles over the six example and benchmark slopes, where no method warns, Bishop is never below the ordinary method (median 3% above), and Spencer is within 2.8% of Bishop. The tests allow 3% for Spencer, since "about 2%" is a rule of thumb. One of those circles, a shallow sliver with F ≈ 7.35, has no Spencer solution: F_f and F_m only meet next to |α − θ| = 90°. Finding it fixed a bug: the root finder used to stop there with scipy's own error instead of saying so.
 
@@ -186,3 +186,21 @@ F depends on the circle (centre x, centre y, radius). The critical circle is the
 Limit where circles may enter and exit the ground and set a minimum slip depth. Otherwise, in sandy soils (c′ = 0) the search runs to vanishingly shallow circles whose F tends to the infinite-slope value tan φ′ / tan β. That is a real answer but not a useful one.
 
 Plot F over the grid of centres (step 13): if the minimum lies on the grid's edge, widen the grid.
+
+**As built** (`critical_circle(model, method)`, `src/slope/search.py`):
+
+- **Grid.** By default 12 × 12 centres over a rectangle above the slope face: x from a quarter of the slope's width before the toe to a quarter past the crest, y from just above the crest to 1.5 slope widths (or heights) higher. At each centre, 12 radii, chosen by where the circle bottoms out: evenly from the model base (or one slope height below the toe, with no base) up to the crest. Each circle is sliced and solved; a circle that cannot be sliced, breaks a limit, or has no valid answer counts as infinitely safe. For Bishop that includes not converging or m_α ≤ 0 anywhere; for Spencer, no θ. The lowest F at each centre is kept for the contour map.
+- **Refinement.** Nelder–Mead on (x_c, y_c, R) from the three best grid circles whose centres are at least two grid cells apart, starting with a simplex of half a grid cell. For Spencer, the grid and these refinements use Bishop (a fifth to a tenth of the cost, and the critical circles lie next to each other); a last Nelder–Mead with Spencer starts from the best Bishop circle.
+- **Limits.** `min_depth` (default 5% of the slope height): the deepest point of the mass, ground to slip surface, measured vertically. `entry` and `exit`: x ranges for the crest end and the toe end of the mass.
+- **Cost.** About 2,200–2,500 circles and 3–4 s for Bishop, 4–8 s for Spencer, on the benchmarks. Slicing was made faster for this (3.2 to 1.75 ms a circle), by finding the soil and surcharge of all slices at once.
+
+**Results:**
+
+| Case | Method | Solver | Slide | ACADS referee |
+|---|---|---|---|---|
+| ACADS 1(a) | Bishop | 0.986 | 0.987 | 1.00 |
+| ACADS 1(a) | Spencer | 0.985 | 0.986 | 1.00 |
+| ACADS 1(c) | Bishop | 1.403 | 1.405 | 1.39 |
+| ACADS 1(c) | Spencer | 1.372 | 1.375 | 1.39 |
+
+The solver's critical circles lie close to Slide's, and none is at the edge of the default grid. The search also finds Taylor's 0.191 on a 60° φ = 0 slope, and on a sand slope with no depth limit it finds the infinite-slope value on a circle less than 1 ft deep, which the default limit prevents.

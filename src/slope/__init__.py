@@ -29,6 +29,7 @@ from .methods import (
     ordinary_method,
     spencer,
 )
+from .search import Grid, Limits, SearchError, SearchResult, critical_circle, default_grid
 from .slices import Circle, SliceError, Slices, slice_circle
 from .soils import Soil
 from .water import Water
@@ -36,9 +37,13 @@ from .water import Water
 __all__ = [
     "BishopResult",
     "Circle",
+    "Grid",
     "Layer",
+    "Limits",
     "ModelError",
     "OrdinaryResult",
+    "SearchError",
+    "SearchResult",
     "SliceError",
     "Slices",
     "SlopeModel",
@@ -48,6 +53,8 @@ __all__ = [
     "Surcharge",
     "Water",
     "bishop_simplified",
+    "critical_circle",
+    "default_grid",
     "load_model",
     "model_from_dict",
     "ordinary_method",

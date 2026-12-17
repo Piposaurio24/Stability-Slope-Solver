@@ -178,7 +178,7 @@ def slice_circle(model: SlopeModel, circle: Circle, n_slices: int = 30) -> Slice
         weight += layer.soil.unit_weight * area
         upper = lower
 
-    surcharge = np.array([model.surcharge_force(a, c) for a, c in zip(xl, xr, strict=True)])
+    surcharge = np.asarray(model.surcharge_force(xl, xr), dtype=float)
     driving = np.sum((weight + surcharge) * (circle.xc - x))
     direction = 1 if driving >= 0 else -1
     alpha = np.arcsin(np.clip(direction * (circle.xc - x) / circle.radius, -1.0, 1.0))
@@ -194,7 +194,7 @@ def slice_circle(model: SlopeModel, circle: Circle, n_slices: int = 30) -> Slice
         weight=weight,
         surcharge=surcharge,
         pore_pressure=np.asarray(model.pore_pressure(x, y_base), dtype=float),
-        soils=tuple(model.soil_at(xi, yi) for xi, yi in zip(x, y_base, strict=True)),
+        soils=tuple(model.layers[i].soil for i in model.layer_indices(x, y_base)),
         ground_at_edges=np.asarray(model.ground_elevation(edges), dtype=float),
     )
 

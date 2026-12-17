@@ -27,7 +27,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 - [x] 10. Solver tests
 
 **Stage 4 · Search, validate and chart**
-- [ ] 11. Critical surface search
+- [x] 11. Critical surface search
 - [ ] 12. Validate against benchmarks
 - [ ] 13. Figures
 
@@ -77,7 +77,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-For now the program loads a slope, cuts a trial circle into slices and finds its factor of safety by the ordinary method, Bishop's simplified method and Spencer's method; the search for the critical circle comes next.
+The program loads a slope, finds the factor of safety of a trial circle by the ordinary method, Bishop's simplified method and Spencer's method, and searches for the critical circle. The validation table (step 12) and the command line (step 14) come next.
 
 ```python
 from slope import Circle, bishop_simplified, load_model, ordinary_method, slice_circle, spencer
@@ -94,13 +94,20 @@ b.fs, b.iterations  # 2.076 in 4 iterations (Fredlund & Krahn: 2.080)
 sp = spencer(s)
 sp.fs, sp.theta_degrees  # 2.072 at 14.6 degrees (Fredlund & Krahn: 2.073)
 plot_cross_section(m, s)
+
+from slope import critical_circle
+
+a = load_model("validation/cases/acads_1a.yaml")
+c = critical_circle(a, "bishop")  # grid of centres and radii, then Nelder-Mead
+print(c.summary())  # Bishop: F = 0.986 ... (ACADS referee 1.00, Slide 0.987)
+plot_cross_section(a, c.slices)
 ```
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `src/slope/` | The package: `soils`, `geometry`, `water`, `loads`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `plot`. Modules for later steps are placeholders. |
+| `src/slope/` | The package: `soils`, `geometry`, `water`, `loads`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `plot` (a first version; step 13 adds the rest of the figures). |
 | `examples/` | Example input files |
 | `validation/` | Benchmark cases and their published factors of safety |
 | `tests/` | pytest tests |
