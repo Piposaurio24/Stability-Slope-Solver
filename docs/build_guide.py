@@ -778,7 +778,8 @@ STAGES = [
                 "All tests pass in CI",
                 "Taylor's chart case within 2%",
             ],
-            "Not started.",
+            "Where it stands: the first two are met. All three methods run on every benchmark circle (Fredlund and "
+            "Krahn, and Slide's ACADS circles), and all tests pass in CI. The Taylor's chart case comes in step 10.",
         ),
     },
     {
