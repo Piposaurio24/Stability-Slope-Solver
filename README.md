@@ -4,7 +4,21 @@
 
 A 2D limit-equilibrium slope stability program in Python. It computes the factor of safety of a slope by the **ordinary method of slices**, **Bishop's simplified method** and **Spencer's method**, searches automatically for the critical circular slip surface, and is validated against published benchmark problems.
 
-> Work in progress. The validation table will go here once the solver is finished.
+> Work in progress: steps 1–12 of 16 are built. Packaging and the command line come next.
+
+## Validation
+
+Every benchmark case, run with each method (step 12). Fredlund & Krahn (1977) give one factor of safety per method on a given circle; ACADS (Giam & Donald 1989) gives one referee value for the critical surface, which the solver finds by its own search.
+
+| Case | Ordinary | Bishop | Spencer |
+|---|---|---|---|
+| Fredlund & Krahn, dry | 1.927 (1.928) | 2.076 (2.080) | 2.072 (2.073) |
+| Fredlund & Krahn, rᵤ = 0.25 | 1.605 (1.607) | 1.759 (1.766) | 1.757 (1.761) |
+| ACADS 1(a), search | 0.942 (1.00) ¹ | 0.986 (1.00) | 0.985 (1.00) |
+| ACADS 1(c), three soils, search | 1.227 (1.39) ¹ | 1.403 (1.39) | 1.372 (1.39) |
+
+Published values in brackets. Bishop and Spencer are within 1.5% everywhere (target ±3%) and within 0.4% of Slide.
+¹ The ordinary method ignores interslice forces and runs low on deep circles in frictional soil, as expected; see [validation/README.md](validation/README.md). The Fredlund & Krahn water-table case waits on its piezometric line. Full table, critical circles and the slice-count study: [validation/results.md](validation/results.md).
 
 The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explains what the project is for, the terms it uses, how it works and how it was built, step by step. Rebuild it with `python docs/build_guide.py`.
 
@@ -28,7 +42,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 
 **Stage 4 · Search, validate and chart**
 - [x] 11. Critical surface search
-- [ ] 12. Validate against benchmarks
+- [x] 12. Validate against benchmarks: [validation/results.md](validation/results.md); the Fredlund & Krahn water-table case runs once its line is digitized (step 2)
 - [ ] 13. Figures
 
 **Stage 5 · Package and publish**
@@ -77,7 +91,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The program loads a slope, finds the factor of safety of a trial circle by the ordinary method, Bishop's simplified method and Spencer's method, and searches for the critical circle. The validation table (step 12) and the command line (step 14) come next.
+The program loads a slope, finds the factor of safety of a trial circle by the ordinary method, Bishop's simplified method and Spencer's method, and searches for the critical circle. `python validation/run_validation.py` reruns the validation. The figures (step 13) and the command line (step 14) come next.
 
 ```python
 from slope import Circle, bishop_simplified, load_model, ordinary_method, slice_circle, spencer
@@ -107,9 +121,9 @@ plot_cross_section(a, c.slices)
 
 | Path | Contents |
 |---|---|
-| `src/slope/` | The package: `soils`, `geometry`, `water`, `loads`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `plot` (a first version; step 13 adds the rest of the figures). |
+| `src/slope/` | The package: `soils`, `geometry`, `water`, `loads`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `benchmarks` (the validation runner), `plot` (a first version; step 13 adds the rest of the figures). |
 | `examples/` | Example input files |
-| `validation/` | Benchmark cases and their published factors of safety |
+| `validation/` | Benchmark cases, their published factors of safety, and the validation results (`run_validation.py`, `results.md`) |
 | `tests/` | pytest tests |
 | `docs/` | Theory notes, the project guide and the script that builds it |
 | `.github/workflows/` | CI: ruff and pytest on every push |

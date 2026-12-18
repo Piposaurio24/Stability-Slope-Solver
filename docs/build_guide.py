@@ -48,6 +48,7 @@ FIG_DIR = ROOT / "docs" / "figures"
 FIG_SLOPE = FIG_DIR / "guide_slope.png"
 FIG_SLICE = FIG_DIR / "guide_slice.png"
 FIG_ACADS = FIG_DIR / "guide_slices_acads_1c.png"
+FIG_CONVERGENCE = FIG_DIR / "convergence.png"  # written by validation/run_validation.py (step 12)
 REPO = "https://github.com/Piposaurio24/Stability-Slope-Solver"
 
 INK = colors.HexColor("#191919")
@@ -59,6 +60,12 @@ PLANNED = colors.HexColor("#b5b5b5")
 
 
 # --- figures ---------------------------------------------------------------
+
+
+def _aspect(path: Path) -> float:
+    """Height over width of an image file, to place it in the guide undistorted."""
+    rows, cols = plt.imread(str(path)).shape[:2]
+    return rows / cols
 
 
 def _style_axes(ax) -> None:
@@ -829,13 +836,29 @@ STAGES = [
             (
                 12,
                 "Validate against benchmarks",
-                "planned",
+                "done",
                 "Run every benchmark case with each method and compare with the published values.",
                 [
                     "A table of the published factor of safety, this solver's, and the percentage difference; the "
                     "target is ±3%.",
                     "Explain each outlier: slice count, search limits or method assumptions.",
                     "Plot the factor of safety against the number of slices to show it has converged.",
+                    f"<b>Built:</b> slope/benchmarks.py reads validation/benchmarks.yaml and solves each case with "
+                    f"each method, on its given circle or by the search. {code('python validation/run_validation.py')} "
+                    "writes validation/results.md (the table, the critical circles and the slice-count study) and "
+                    "the convergence figure, in about 15 s. A test fails if any result leaves ±3% without a written "
+                    "reason in benchmarks.yaml.",
+                    "<b>Results:</b> of 12 results that can run, 10 are within ±3%. Bishop and Spencer are within "
+                    "1.5% of every published value (Fredlund &amp; Krahn on their circle, ACADS on the critical "
+                    "circle) and within 0.4% of Slide. The Fredlund &amp; Krahn water-table case stays open until its "
+                    "piezometric line is digitized (step 2).",
+                    "<b>Outliers:</b> the ordinary method on the ACADS searches, 5.8% (1(a)) and 11.7% (1(c)) below "
+                    "the referee's single value. Not the slice count (30 slices are within 0.1% of 200) and not the "
+                    "search (Bishop on the ordinary method's own circle is higher still): it is the method. Ignoring "
+                    "interslice forces runs low on deep circles in frictional soil; on Bishop's critical circle the "
+                    "ordinary method gives 4% less on 1(a) and 11% less on 1(c), whose 75° arc runs partly through "
+                    "c′ = 0 sand. On Fredlund &amp; Krahn's circle, where an ordinary-method value is published, it "
+                    "matches to 0.1%. Written up in validation/README.md.",
                 ],
             ),
             (
@@ -858,7 +881,8 @@ STAGES = [
                 "Every case within ±3% or explained in writing",
                 "Hero figure good enough for the top of the README",
             ],
-            "Not started.",
+            "Validation table complete (step 12): every result within ±3% or explained, the water-table case "
+            "open. The hero figure comes with step 13.",
         ),
     },
     {
@@ -1164,9 +1188,9 @@ def story() -> list:
                     ],
                     [
                         "Report",
-                        "The factor-of-safety table, the figures, and the command line that runs it all.",
-                        "slope/plot.py",
-                        "Steps 13–14",
+                        "The validation against published values, the figures, and the command line that runs it all.",
+                        "slope/benchmarks.py<br/>slope/plot.py",
+                        "Validation built (step 12); figures and CLI in steps 13–14",
                     ],
                 ],
                 [0.85 * inch, 3.15 * inch, 1.45 * inch, 1.05 * inch],
@@ -1251,6 +1275,17 @@ def story() -> list:
             if i == 0:  # keep the stage heading on the same page as its first step
                 block[0] = KeepTogether([P(stage["title"], "stage"), block[0]])
             s += block
+            if number == 12 and FIG_CONVERGENCE.exists():
+                s += [
+                    Image(str(FIG_CONVERGENCE), width=6.4 * inch, height=6.4 * inch * _aspect(FIG_CONVERGENCE)),
+                    P(
+                        "Factor of safety against the number of slices, on Fredlund &amp; Krahn's circle and on "
+                        "ACADS 1(c)'s critical circle. Every method settles by about 12 slices; the default 30 are "
+                        "within 0.1% of 200. Dotted: the published values.",
+                        "small",
+                    ),
+                    Spacer(1, 10),
+                ]
             if number == 6:
                 s += [
                     Image(str(FIG_ACADS), width=6.2 * inch, height=6.2 * inch * 3.3 / 7.4),
@@ -1281,6 +1316,7 @@ def story() -> list:
                     "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# run the tests<br/>"
                     "ruff check .&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
                     "&nbsp;# check the code<br/>"
+                    "python validation/run_validation.py&nbsp;# rerun the validation<br/>"
                     "python docs/build_guide.py&nbsp;# rebuild this guide",
                     S["code"],
                 ),
@@ -1329,13 +1365,18 @@ def story() -> list:
                         [
                             "src/slope/",
                             "The package: soils, geometry, water, loads, inputs (file format and checks), slices, "
-                            "methods/ (oms, bishop, spencer), search, plot (a first version; step 13 adds the rest).",
+                            "methods/ (oms, bishop, spencer), search, benchmarks (the validation runner), plot "
+                            "(a first version; step 13 adds the rest).",
                         ],
                         [
                             "examples/",
                             "Example slopes: homogeneous_dry.yaml, two_layer.json, water_and_surcharge.yaml",
                         ],
-                        ["validation/", "Benchmark cases and their published factors of safety"],
+                        [
+                            "validation/",
+                            "Benchmark cases, their published factors of safety, and the validation results "
+                            "(run_validation.py writes results.md)",
+                        ],
                         ["tests/", "Automated tests (pytest)"],
                         ["docs/", "theory.md (the equations), this guide and the script that builds it"],
                         [".github/workflows/", "CI: ruff and pytest on every push and pull request"],

@@ -7,6 +7,9 @@
 # reference_fs: the value to validate against.
 # other_software: results from commercial programs on the same problem, for
 #   comparison only (not the target).
+# explained: method -> why that method's result lies outside +/-3%, in short;
+#   validation/README.md gives the full reasoning. Step 12 reports these as
+#   explained, and any other result outside +/-3% as a failure.
 #
 # Sources
 #   FK77  Fredlund, D.G. & Krahn, J. (1977). Comparison of slope stability
@@ -71,6 +74,12 @@ cases:
         bishop: 0.987
         spencer: 0.986
         critical_circle_bishop: {xc: 29.104, yc: 55.527, radius: 30.527}   # m
+    explained:
+      ordinary: >-
+        The ordinary method ignores the interslice forces and is known to run
+        low; on Bishop's critical circle it gives 4% less than Bishop. The
+        referee's 1.00 is one value for the critical surface, not an
+        ordinary-method value.
 
   - id: acads_1c
     model: cases/acads_1c.yaml
@@ -82,3 +91,9 @@ cases:
         bishop: 1.405
         spencer: 1.375
         critical_circle_bishop: {xc: 34.121, yc: 43.254, radius: 18.781}   # m
+    explained:
+      ordinary: >-
+        The ordinary method ignores the interslice forces; its error grows with
+        the circle's central angle and with friction, and this deep circle runs
+        75 degrees of arc, partly through c' = 0 sand. On Bishop's critical
+        circle it gives 11% less than Bishop.

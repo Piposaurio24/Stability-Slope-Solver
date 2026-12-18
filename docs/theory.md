@@ -177,7 +177,7 @@ No seepage analysis and no seismic loads in version 1.
 - **Pore pressure u** at the middle of the base, on the arc (`SlopeModel.pore_pressure`).
 - **Surcharge Q**, the soil's c′ and φ′ at the base.
 
-Using the tangent and the arc rather than chords is a choice: the difference shrinks as slices get narrower, and step 12 plots F against the number of slices to show it converging.
+Using the tangent and the arc rather than chords is a choice: the difference shrinks as slices get narrower, and step 12 plots F against the number of slices to show it converging. It does: at the default 30 slices every method is within 0.1% of its value at 200, on Fredlund & Krahn's circle and on the layered ACADS 1(c) (`validation/results.md`).
 
 ## Critical surface search (step 11)
 
@@ -204,3 +204,9 @@ Plot F over the grid of centres (step 13): if the minimum lies on the grid's edg
 | ACADS 1(c) | Spencer | 1.372 | 1.375 | 1.39 |
 
 The solver's critical circles lie close to Slide's, and none is at the edge of the default grid. The search also finds Taylor's 0.191 on a 60° φ = 0 slope, and on a sand slope with no depth limit it finds the infinite-slope value on a circle less than 1 ft deep, which the default limit prevents.
+
+## Validation (step 12)
+
+`python validation/run_validation.py` runs every case in `validation/benchmarks.yaml` with each method and writes `validation/results.md`. Bishop and Spencer are within 1.5% of every published value and 0.4% of Slide. The ordinary method matches Fredlund & Krahn's 1.928 and 1.607 on their circle (−0.1%), but on the ACADS searches it is 5.8% (1(a)) and 11.7% (1(c)) below the referee's single value for the critical surface.
+
+That gap is the method's assumption, not a bug. Dropping the interslice forces leaves each slice out of force equilibrium; the normal force on the base is then taken from the slice's weight alone, which on the steep upper part of a deep circle underestimates it, and with it the frictional resistance. The error grows with the arc the circle sweeps and with φ′, so it is small on Fredlund & Krahn's shallow circle in clay, larger on 1(a) (49° of arc: 4% below Bishop on the same circle) and largest on 1(c), whose 75° arc runs partly through c′ = 0, φ′ = 38° sand (11% below Bishop on the same circle). The reasoning in full is in `validation/README.md`.

@@ -14,6 +14,7 @@ Modules:
     slices     Slip circle, cut into slices (step 6)
     methods/   Ordinary method, Bishop simplified, Spencer (steps 7-9)
     search     Critical slip surface search (step 11)
+    benchmarks Run the benchmark cases against published values (step 12)
     plot       Figures (step 13)
 """
 

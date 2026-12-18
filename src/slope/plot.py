@@ -15,8 +15,13 @@ from .slices import Slices
 
 LAYER_COLORS = ["#eee6d8", "#d9cdb8", "#c6b89c", "#e4dccd", "#b9a98a"]
 LINE = "#191919"
+MUTED = "#666666"
+GRID = "#e7e7e7"
 ACCENT = "#257de0"
 WATER = "#3a8fd6"
+# One colour per method, the same in every figure (the first three slots of a palette checked for colour blindness).
+METHOD_COLORS = {"ordinary": "#257de0", "bishop": "#f47230", "spencer": "#00b894"}
+METHOD_NAMES = {"ordinary": "Ordinary", "bishop": "Bishop", "spencer": "Spencer"}
 
 
 def plot_cross_section(model: SlopeModel, slices: Slices | None = None, ax=None, title: str | None = None):
@@ -92,3 +97,83 @@ def plot_cross_section(model: SlopeModel, slices: Slices | None = None, ax=None,
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     return ax
+
+
+def _plain_axes(ax) -> None:
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(MUTED)
+    ax.tick_params(colors=MUTED, labelcolor=LINE, labelsize=8)
+    ax.grid(color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+
+
+def plot_convergence(
+    n: np.ndarray,
+    fs: dict[str, np.ndarray],
+    published: dict[str, float] | None = None,
+    default_n: int | None = 30,
+    ax=None,
+    title: str | None = None,
+):
+    """F against the number of slices, one line per method (step 12).
+
+    n: slices used; fs: method -> F at each n (as slope.benchmarks.convergence
+    gives them). published: method -> the published F, drawn as a dotted line;
+    a single value for every method is drawn once, in gray. Returns the Axes.
+    """
+    import matplotlib.pyplot as plt
+
+    if ax is None:
+        _, ax = plt.subplots(figsize=(6, 3.6))
+    published = published or {}
+    shared = len(set(published.values())) == 1 and len(published) > 1
+    for method, values in fs.items():
+        color = METHOD_COLORS.get(method, LINE)
+        ax.plot(n, values, color=color, lw=2, marker="o", ms=3.5, label=METHOD_NAMES.get(method, method))
+        if method in published and not shared:
+            ax.axhline(published[method], color=color, lw=1.2, ls=":")
+    if shared:
+        value = next(iter(published.values()))
+        ax.axhline(value, color=MUTED, lw=1.2, ls=":", label=f"Published, {value:.2f}")
+    elif published:  # a legend entry for the dotted lines, drawn in each method's colour
+        ax.plot([], [], color=MUTED, lw=1.2, ls=":", label="Published, per method")
+    if default_n is not None:
+        ax.axvline(default_n, color=MUTED, lw=0.8, ls="--")
+        ax.annotate(
+            f"default, {default_n} slices",
+            (default_n, 1),
+            xycoords=("data", "axes fraction"),
+            xytext=(-3, -2),
+            textcoords="offset points",
+            ha="right",
+            va="top",
+            fontsize=7.5,
+            color=MUTED,
+        )
+    values = np.concatenate([np.ravel(v) for v in fs.values()] + [list(published.values())])
+    lo, hi = float(values.min()), float(values.max())
+    ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.5 * (hi - lo))  # room above the lines for the legend
+    ax.set_xscale("log")
+    ax.set_xticks([5, 10, 20, 50, 100, 200])
+    ax.set_xticklabels(["5", "10", "20", "50", "100", "200"])
+    ax.set_xlabel("Number of slices", fontsize=9, color=LINE)
+    ax.set_ylabel("Factor of safety", fontsize=9, color=LINE)
+    if title:
+        ax.set_title(title, fontsize=10, color=LINE, loc="left")
+    _plain_axes(ax)
+    ax.legend(fontsize=8, frameon=False, loc="upper right")
+    return ax
+
+
+def save_figure(fig, stem) -> list:
+    """Save a figure as stem.png (200 dpi) and stem.svg; returns the two paths."""
+    from pathlib import Path
+
+    stem = Path(stem)
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    paths = [stem.with_suffix(".png"), stem.with_suffix(".svg")]
+    fig.savefig(paths[0], dpi=200, bbox_inches="tight", facecolor="white")
+    fig.savefig(paths[1], bbox_inches="tight", facecolor="white", metadata={"Date": None})
+    return paths
