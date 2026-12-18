@@ -6,6 +6,8 @@ Input files for `slope run`, in the format described in the main [README](../REA
 slope run examples/acads_1c.yaml
 ```
 
+[demo.ipynb](demo.ipynb) is a tour of the solver in a notebook: a slope, one circle by the three methods, the critical circle search and its F map, the effect of pore water, and the validation table. Open it in Jupyter (`pip install jupyter`) from the repository, or read it on GitHub with its outputs.
+
 ## The benchmark inputs
 
 The slopes the solver is validated against ([validation/](../validation/)). Running them reproduces the validation table.

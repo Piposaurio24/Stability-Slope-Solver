@@ -928,11 +928,21 @@ STAGES = [
             (
                 15,
                 "README",
-                "planned",
+                "done",
                 "Make the repository's front page explain the project to someone who lands on it cold.",
                 [
                     "A one-line pitch and the hero figure; the validation table near the top.",
                     "A quick start in three commands; features and limits; references; a demo notebook.",
+                    "<b>Built:</b> the README now opens with the pitch, the hero figure, a paragraph on what the "
+                    "method of slices is for, and a quick start (clone, pip install, slope run) with its output; "
+                    "then the validation table, what the solver does, its limits, the command line, the input "
+                    "format, the Python API, how it works, development, status and references. The 16-step "
+                    "checklist moved into a collapsed section near the end.",
+                    "<b>Demo notebook:</b> examples/demo.ipynb, saved with its outputs so GitHub shows the figures: "
+                    "the ACADS 1(c) slope, Slide's circle by the three methods, the critical circle search and its "
+                    "F map, how F falls as rᵤ rises on the Fredlund and Krahn slope (on their published values at "
+                    "0 and 0.25), and the validation table. A test runs its code cells on every push, so it cannot "
+                    "fall out of step with the code.",
                 ],
             ),
             (
@@ -1448,7 +1458,7 @@ def story() -> list:
     # 6. Limits
     s += [
         P("6. Known limitations", "h1"),
-        P("These are deliberate limits of version 1; the final README will repeat them."),
+        P("These are deliberate limits of version 1; the README repeats them."),
         bullets(
             [
                 "<b>Two dimensions.</b> A slope is analysed as one cross-section, as if it were infinitely long. "
