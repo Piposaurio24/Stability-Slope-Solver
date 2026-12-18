@@ -908,7 +908,7 @@ STAGES = [
             (
                 14,
                 "Package it",
-                "progress",
+                "done",
                 "Make the solver usable from the command line and installable anywhere.",
                 [
                     f"<b>Built:</b> {code('slope run case.yaml')} searches for each method's critical circle, or "
@@ -922,7 +922,7 @@ STAGES = [
                     "reproduce; running them gives the step 12 numbers.",
                     "<b>Install:</b> the wheel installs alone into a fresh Python (3.15 here) and runs an example "
                     "outside the repository; CI now does the same on Linux and Windows on every push.",
-                    "<b>Left:</b> tag and release v1.0.",
+                    "<b>Released:</b> version 1.0.0, tagged v1.0.0 on main on December 18, 2026.",
                 ],
             ),
             (
@@ -973,7 +973,9 @@ STAGES = [
                 "v1.0 release is public",
                 "Write-up and post are live",
             ],
-            "Not started.",
+            "Mostly met. The README quick start works from a fresh clone in a clean Python (step 15); version "
+            "1.0.0 is tagged on the public repository (step 14); the write-up is in docs/writeup.md. The LinkedIn "
+            "post is still to go up.",
         ),
     },
 ]

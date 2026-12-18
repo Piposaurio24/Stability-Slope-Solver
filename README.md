@@ -187,7 +187,7 @@ GitHub Actions runs ruff and the tests on Python 3.11 and 3.13 on every push, an
 
 ## Status
 
-The solver, search, validation, figures and command line are complete. Still open:
+Version 1.0.0 is released: the solver, search, validation, figures, command line and write-up are complete. Still open:
 
 - the Fredlund & Krahn case with a water table, whose piezometric line is still to be digitized from the paper;
 - a hand calculation of one circle by the ordinary method, to compare with the code (a test waits for its value);
@@ -220,7 +220,7 @@ Ideas for version 2 (non-circular surfaces, a seismic coefficient, Morgensternâ€
 - [x] 13. Figures: [docs/figures/](docs/figures/), drawn by `python docs/make_figures.py`
 
 **Stage 5 Â· Package and publish**
-- [ ] 14. Package it: `slope run` and the [examples](examples/) are done; the v1.0 release is still to come
+- [x] 14. Package it: `slope run`, the [examples](examples/) and the v1.0.0 release
 - [x] 15. README and the [demo notebook](examples/demo.ipynb)
 - [ ] 16. Write-up and sharing: the [write-up](docs/writeup.md) is done; the post is still to come
 

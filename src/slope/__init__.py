@@ -63,4 +63,4 @@ __all__ = [
     "slice_circle",
     "spencer",
 ]
-__version__ = "0.1.0"
+__version__ = "1.0.0"
