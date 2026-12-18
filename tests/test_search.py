@@ -12,7 +12,7 @@ from slope.inputs import FT_PER_M
 from slope.search import Grid, Limits, SearchError, critical_circle, default_grid
 
 ROOT = Path(__file__).resolve().parent.parent
-CASES = ROOT / "validation" / "cases"
+CASES = ROOT / "examples"
 
 
 def small(model):

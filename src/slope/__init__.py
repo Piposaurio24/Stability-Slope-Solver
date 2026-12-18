@@ -16,6 +16,7 @@ Modules:
     search     Critical slip surface search (step 11)
     benchmarks Run the benchmark cases against published values (step 12)
     plot       Figures (step 13)
+    cli        The command line, slope run (step 14)
 """
 
 from .geometry import Layer, SlopeModel

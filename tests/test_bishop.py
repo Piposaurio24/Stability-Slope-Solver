@@ -12,7 +12,7 @@ from slope.inputs import FT_PER_M
 from slope.slices import Slices
 
 ROOT = Path(__file__).resolve().parent.parent
-FK77 = ROOT / "validation" / "cases" / "fredlund_krahn_1977.yaml"
+FK77 = ROOT / "examples" / "fredlund_krahn_1977.yaml"
 FK77_CIRCLE = Circle(120, 90, 80)
 HOMOGENEOUS = ROOT / "examples" / "homogeneous_dry.yaml"
 

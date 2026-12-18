@@ -30,7 +30,7 @@ import yaml
 
 from .geometry import SlopeModel
 from .inputs import FT_PER_M, model_from_dict
-from .search import METHODS, Grid, _solve, critical_circle, default_grid
+from .search import METHODS, Grid, critical_circle, default_grid, solve
 from .slices import Circle, slice_circle
 
 TOLERANCE = 0.03  # the target: within +/-3% of the published value
@@ -130,7 +130,7 @@ def run_case(case: Case, methods: tuple[str, ...] = METHODS, grid: Grid | None =
             found = critical_circle(case.model, method, grid=grid)
             fs, circle, seconds = found.fs, found.circle, found.seconds
         else:
-            fs, circle, seconds = float(_solve(slice_circle(case.model, case.circle), method).fs), case.circle, 0.0
+            fs, circle, seconds = float(solve(slice_circle(case.model, case.circle), method).fs), case.circle, 0.0
         row = Comparison(case.id, method, surface, reference, fs, slide, WITHIN, circle=circle, seconds=seconds)
         rows.append(_judge(row, case.explained.get(method, "")))
     return rows
@@ -169,7 +169,7 @@ def convergence(model: SlopeModel, circle: Circle, counts, methods: tuple[str, .
         s = slice_circle(model, circle, int(k))
         n.append(s.n)
         for m in methods:
-            fs[m].append(float(_solve(s, m).fs))
+            fs[m].append(float(solve(s, m).fs))
     return np.array(n), {m: np.array(v) for m, v in fs.items()}
 
 

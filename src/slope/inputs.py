@@ -238,17 +238,27 @@ def _check_base(base: float, surface: list[Point], layers: list[LayerInput], uni
 def load_model(path: str | Path) -> SlopeModel:
     """Read a slope model from a .yaml, .yml or .json file."""
     path = Path(path)
+    return model_from_dict(read_input(path), default_name=path.stem)
+
+
+def read_input(path: str | Path) -> Any:
+    """The parsed contents of a .yaml, .yml or .json input file, not yet checked."""
+    path = Path(path)
     text = path.read_text(encoding="utf-8")
     suffix = path.suffix.lower()
     if suffix == ".json":
-        data = json.loads(text)
-    elif suffix in (".yaml", ".yml"):
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as e:
+            raise ModelError(f"not valid JSON: {e}") from None
+    if suffix in (".yaml", ".yml"):
         import yaml
 
-        data = yaml.safe_load(text)
-    else:
-        raise ModelError(f"unsupported file type {suffix!r}: use .yaml, .yml or .json")
-    return model_from_dict(data, default_name=path.stem)
+        try:
+            return yaml.safe_load(text)
+        except yaml.YAMLError as e:
+            raise ModelError(f"not valid YAML: {e}") from None
+    raise ModelError(f"unsupported file type {suffix!r}: use .yaml, .yml or .json")
 
 
 def model_from_dict(data: Any, default_name: str = "slope") -> SlopeModel:

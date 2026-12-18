@@ -4,7 +4,7 @@ The benchmark problems this solver is checked against (plan step 2), and the val
 
 - [benchmarks.yaml](benchmarks.yaml): each case with its `water` block (in the input format, added to the model file for that case), slip surface and published factors of safety, and a short reason for each result allowed outside ±3%.
 - [results.md](results.md): the validation table, the critical circles and the slice-count study, written by `python validation/run_validation.py` (about 15 s).
-- [cases/](cases/): the slope of each case, in the solver's input format. Each has the model base Slide uses (y = 0 ft for Fredlund & Krahn, y = 20 m for ACADS), so circles through it are rejected as Slide would.
+- [../examples/](../examples/): the slope of each case, in the solver's input format (`fredlund_krahn_1977.yaml`, `acads_1a.yaml`, `acads_1c.yaml`), which `slope run` also reads. Each has the model base Slide uses (y = 0 ft for Fredlund & Krahn, y = 20 m for ACADS), so circles through it are rejected as Slide would.
 
 ## Benchmark table
 

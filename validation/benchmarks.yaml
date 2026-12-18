@@ -23,7 +23,7 @@
 
 cases:
   - id: fk77_dry
-    model: cases/fredlund_krahn_1977.yaml
+    model: ../examples/fredlund_krahn_1977.yaml
     water: null   # dry
     slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}   # ft, given in FK77
     reference_fs:   # FK77
@@ -35,7 +35,7 @@ cases:
       slide: {ordinary: 1.931, bishop: 2.079, spencer: 2.075, morgenstern_price: 2.075}
 
   - id: fk77_ru
-    model: cases/fredlund_krahn_1977.yaml
+    model: ../examples/fredlund_krahn_1977.yaml
     water: {ru: 0.25}
     slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}
     reference_fs:   # FK77
@@ -50,7 +50,7 @@ cases:
     # (solver form="effective_weight", 1.684). See docs/theory.md.
 
   - id: fk77_water_table
-    model: cases/fredlund_krahn_1977.yaml
+    model: ../examples/fredlund_krahn_1977.yaml
     water:
       piezometric_line: null   # OPEN: coordinates not printed in either manual; digitize from FK77
     slip_surface: {circle: {xc: 120, yc: 90, radius: 80}}
@@ -63,7 +63,7 @@ cases:
       slide: {ordinary: 1.716, bishop: 1.833, spencer: 1.831, morgenstern_price: 1.831}
 
   - id: acads_1a
-    model: cases/acads_1a.yaml
+    model: ../examples/acads_1a.yaml
     water: null   # dry
     slip_surface: search
     search_hint:   # Slide's centre grid, m: x 22.8-43.7, y 42.3-62.6
@@ -82,7 +82,7 @@ cases:
         ordinary-method value.
 
   - id: acads_1c
-    model: cases/acads_1c.yaml
+    model: ../examples/acads_1c.yaml
     water: null   # dry
     slip_surface: search
     reference_fs: 1.39   # ACADS referee, as quoted by GEO (the SLIDE manual prints 1.65, apparently copied from 1(b))

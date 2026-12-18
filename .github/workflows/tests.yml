@@ -30,3 +30,29 @@ jobs:
           ruff format --check .
       - name: Test
         run: pytest -q
+
+  package:
+    # Build the wheel, install it alone into a fresh Python, and run an example outside the repository.
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Install the wheel and run an example
+        shell: bash
+        run: |
+          pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          slope --version
+          slope run "$GITHUB_WORKSPACE/examples/fredlund_krahn_1977.yaml" --circle 120 90 80 -o figures
+          test -s figures/fredlund_krahn_1977_cross_section.png
+          python -m slope run "$GITHUB_WORKSPACE/examples/acads_1a.yaml" -m bishop --no-figures --json

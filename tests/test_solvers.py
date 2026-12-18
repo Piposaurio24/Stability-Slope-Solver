@@ -26,9 +26,9 @@ from slope import (
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = [
-    "validation/cases/fredlund_krahn_1977.yaml",
-    "validation/cases/acads_1a.yaml",
-    "validation/cases/acads_1c.yaml",
+    "examples/fredlund_krahn_1977.yaml",
+    "examples/acads_1a.yaml",
+    "examples/acads_1c.yaml",
     "examples/homogeneous_dry.yaml",
     "examples/water_and_surcharge.yaml",
     "examples/two_layer.json",

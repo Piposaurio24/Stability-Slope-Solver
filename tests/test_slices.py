@@ -11,7 +11,7 @@ from slope import Circle, SliceError, load_model, model_from_dict, slice_circle
 from slope.inputs import FT_PER_M
 
 ROOT = Path(__file__).resolve().parent.parent
-FK77 = ROOT / "validation" / "cases" / "fredlund_krahn_1977.yaml"
+FK77 = ROOT / "examples" / "fredlund_krahn_1977.yaml"
 FK77_CIRCLE = Circle(120, 90, 80)
 
 
@@ -117,7 +117,7 @@ def test_direction_and_alpha_toe_on_the_left():
 
 
 def test_layered_slope_one_soil_per_base():
-    m = load_model(ROOT / "validation" / "cases" / "acads_1c.yaml")
+    m = load_model(ROOT / "examples" / "acads_1c.yaml")
     c = Circle(34.121 * FT_PER_M, 43.254 * FT_PER_M, 18.781 * FT_PER_M)  # Slide's critical circle
     s = slice_circle(m, c)
     for xl, xr, soil in zip(s.x_left, s.x_right, s.soils, strict=True):

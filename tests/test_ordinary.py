@@ -9,7 +9,7 @@ import yaml
 from slope import Circle, load_model, model_from_dict, ordinary_method, slice_circle
 
 ROOT = Path(__file__).resolve().parent.parent
-FK77 = ROOT / "validation" / "cases" / "fredlund_krahn_1977.yaml"
+FK77 = ROOT / "examples" / "fredlund_krahn_1977.yaml"
 FK77_CIRCLE = Circle(120, 90, 80)
 HOMOGENEOUS = ROOT / "examples" / "homogeneous_dry.yaml"
 HAND_CIRCLE = Circle(24, 48, np.hypot(4, 48))

@@ -154,7 +154,7 @@ def draw_slope_figure() -> None:
 
 def draw_acads_figure() -> None:
     """ACADS 1(c) cut into slices on Slide's critical circle: the checkpoint 2 picture."""
-    model = load_model(ROOT / "validation" / "cases" / "acads_1c.yaml")
+    model = load_model(ROOT / "examples" / "acads_1c.yaml")
     circle = Circle(34.121 * FT_PER_M, 43.254 * FT_PER_M, 18.781 * FT_PER_M)
     fig, ax = plt.subplots(figsize=(8.2, 3.3), dpi=220)
     plot_cross_section(model, slice_circle(model, circle), ax=ax)
@@ -507,7 +507,7 @@ STAGES = [
                     "<b>Why these:</b> they are the problems most slope programs are verified against. Fredlund "
                     "and Krahn fix the circle, so they test the solvers (steps 7–10) before any search exists. "
                     "ACADS gives one value for the critical circle, so it tests the search (step 11).",
-                    f"Recorded in {code('validation/cases/')} (each slope in the input format) and "
+                    f"Recorded in {code('examples/')} (each slope in the input format) and "
                     f"{code('validation/benchmarks.yaml')} (pore pressure, slip surface, published values and "
                     "sources), which step 12 will read.",
                     "<b>Sources for the numbers:</b> the coordinates come from the labelled figures in the Slide2 "
@@ -908,12 +908,21 @@ STAGES = [
             (
                 14,
                 "Package it",
-                "planned",
+                "progress",
                 "Make the solver usable from the command line and installable anywhere.",
                 [
-                    f"{code('slope run case.yaml')} prints a factor-of-safety table per method and saves the figures.",
-                    "An examples/ folder with the benchmark inputs.",
-                    "pip install from the repository works on a clean machine; tag and release v1.0.",
+                    f"<b>Built:</b> {code('slope run case.yaml')} searches for each method's critical circle, or "
+                    f"solves a given one with {code('--circle')}, prints a factor-of-safety table and saves the "
+                    "cross-section and the F map as PNG and SVG. Lengths are in the input file's units; options "
+                    "choose the methods, the search grid and the number of slices, and --json prints the results "
+                    f"for scripts. {code('python -m slope')} is the same command (slope/cli.py).",
+                    "<b>Examples:</b> the benchmark inputs moved from validation/cases/ to examples/, so one file "
+                    "serves both the validation and the command line, with an rᵤ = 0.25 copy of the Fredlund and "
+                    "Krahn slope. examples/README.md gives the command for each and the published value it should "
+                    "reproduce; running them gives the step 12 numbers.",
+                    "<b>Install:</b> the wheel installs alone into a fresh Python (3.15 here) and runs an example "
+                    "outside the repository; CI now does the same on Linux and Windows on every push.",
+                    "<b>Left:</b> tag and release v1.0.",
                 ],
             ),
             (
@@ -1206,8 +1215,8 @@ def story() -> list:
                     [
                         "Report",
                         "The validation against published values, the figures, and the command line that runs it all.",
-                        "slope/benchmarks.py<br/>slope/plot.py",
-                        "Validation and figures built (steps 12–13); command line in step 14",
+                        "slope/benchmarks.py<br/>slope/plot.py<br/>slope/cli.py",
+                        "Built (steps 12–14)",
                     ],
                 ],
                 [0.85 * inch, 3.15 * inch, 1.45 * inch, 1.05 * inch],
@@ -1346,6 +1355,7 @@ def story() -> list:
                     "py -m venv .venv<br/>"
                     ".venv\\Scripts\\activate&nbsp;&nbsp;&nbsp;&nbsp;# macOS/Linux: source .venv/bin/activate<br/>"
                     'pip install -e ".[dev]"<br/><br/>'
+                    "slope run examples/acads_1c.yaml&nbsp;# F by each method, and the figures<br/>"
                     "pytest&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
                     "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# run the tests<br/>"
                     "ruff check .&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"
@@ -1359,15 +1369,15 @@ def story() -> list:
         KeepTogether(
             [
                 P(
-                    "The program loads a slope, finds the factor of safety of a trial circle by the three methods, "
-                    "and searches for the critical circle. In Python:"
+                    "slope run does it all from the command line. The same steps in Python: load a slope, find the "
+                    "factor of safety of a trial circle by the three methods, and search for the critical circle:"
                 ),
                 Paragraph(
                     "from slope import Circle, load_model, slice_circle<br/>"
                     "from slope import bishop_simplified, critical_circle, ordinary_method, spencer<br/>"
                     "from slope.plot import plot_cross_section<br/>"
                     "<br/>"
-                    'm = load_model("validation/cases/fredlund_krahn_1977.yaml")<br/>'
+                    'm = load_model("examples/fredlund_krahn_1977.yaml")<br/>'
                     "s = slice_circle(m, Circle(xc=120, yc=90, radius=80))<br/>"
                     "s.n" + "&nbsp;" * 23 + "# 30 slices<br/>"
                     "s.weight.sum()" + "&nbsp;" * 12 + "# 257,479 lb/ft<br/>"
@@ -1380,7 +1390,7 @@ def story() -> list:
                     "sp.fs, sp.theta_degrees&nbsp;&nbsp;&nbsp;# 2.072 at 14.6° (F&amp;K: 2.073)<br/>"
                     "plot_cross_section(m, s)&nbsp;&nbsp;# the slope and its slices<br/>"
                     "<br/>"
-                    'a = load_model("validation/cases/acads_1a.yaml")<br/>'
+                    'a = load_model("examples/acads_1a.yaml")<br/>'
                     'c = critical_circle(a, "bishop")<br/>'
                     "print(c.summary())&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# F = 0.986 (referee 1.00)<br/>"
                     "<br/>"
@@ -1400,11 +1410,11 @@ def story() -> list:
                             "src/slope/",
                             "The package: soils, geometry, water, loads, inputs (file format and checks), slices, "
                             "methods/ (oms, bishop, spencer), search, benchmarks (the validation runner), plot "
-                            "(the figures).",
+                            "(the figures), cli (slope run).",
                         ],
                         [
                             "examples/",
-                            "Example slopes: homogeneous_dry.yaml, two_layer.json, water_and_surcharge.yaml",
+                            "Example slopes, the benchmark inputs among them; README.md gives the command for each",
                         ],
                         [
                             "validation/",
@@ -1417,7 +1427,11 @@ def story() -> list:
                             "theory.md (the equations), this guide and build_guide.py, which builds it; "
                             "make_figures.py and the figures in figures/",
                         ],
-                        [".github/workflows/", "CI: ruff and pytest on every push and pull request"],
+                        [
+                            ".github/workflows/",
+                            "CI: ruff and pytest on every push and pull request, and a clean install of the wheel "
+                            "that runs an example on Linux and Windows",
+                        ],
                         ["pyproject.toml", "Package definition, dependencies and ruff settings"],
                         [
                             "LICENSE, CONTRIBUTING.md",

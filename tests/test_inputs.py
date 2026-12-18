@@ -230,8 +230,9 @@ def test_si_error_messages_use_metres():
 VALIDATION = Path(__file__).resolve().parent.parent / "validation"
 
 
-@pytest.mark.parametrize("path", sorted((VALIDATION / "cases").glob("*.yaml")), ids=lambda p: p.stem)
-def test_benchmark_cases_load(path):
+@pytest.mark.parametrize("path", sorted([*EXAMPLES.glob("*.yaml"), *EXAMPLES.glob("*.json")]), ids=lambda p: p.name)
+def test_every_example_loads(path):
+    """Every example, the benchmark inputs among them, is a valid input file."""
     m = load_model(path)
     assert m.layers
 

@@ -51,19 +51,19 @@ def test_cross_section_with_water_loads_and_slices():
 
 
 def test_cross_section_lists_each_soil_once_with_its_properties():
-    m = load_model(ROOT / "validation" / "cases" / "acads_1c.yaml")
+    m = load_model(ROOT / "examples" / "acads_1c.yaml")
     labels = legend_texts(plot_cross_section(m))
     assert [label.split(":")[0] for label in labels] == ["Soil 1", "Soil 2", "Soil 3", "Model base"]
     assert labels[0] == "Soil 1: γ 124 pcf, c′ 0 psf, φ′ 38°"  # SI converted to US units
 
 
 def test_soil_label_in_us_units():
-    m = load_model(ROOT / "validation" / "cases" / "fredlund_krahn_1977.yaml")
+    m = load_model(ROOT / "examples" / "fredlund_krahn_1977.yaml")
     assert soil_label(m.layers[0].soil) == "Clay: γ 120 pcf, c′ 600 psf, φ′ 20°"
 
 
 def test_fs_contours_mark_the_critical_centre():
-    m = load_model(ROOT / "validation" / "cases" / "acads_1a.yaml")
+    m = load_model(ROOT / "examples" / "acads_1a.yaml")
     r = critical_circle(m, "bishop", grid=replace(default_grid(m), nx=6, ny=6, n_radii=6))
     ax = plot_fs_contours(m, r, title="map")
     assert any(f"F = {r.fs:.3f}" in t.get_text() for t in ax.texts)

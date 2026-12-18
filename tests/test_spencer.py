@@ -11,7 +11,7 @@ from slope import Circle, bishop_simplified, load_model, model_from_dict, slice_
 from slope.methods import SpencerError, force_fs, moment_fs, spencer
 
 ROOT = Path(__file__).resolve().parent.parent
-FK77 = ROOT / "validation" / "cases" / "fredlund_krahn_1977.yaml"
+FK77 = ROOT / "examples" / "fredlund_krahn_1977.yaml"
 FK77_CIRCLE = Circle(120, 90, 80)
 BENCHMARKS = dict(benchmark_slices())
 
@@ -186,7 +186,7 @@ def test_no_crossing_short_of_the_singular_angle():
     Found by the step 10 tests: brentq used to stop there with scipy's own error.
     """
     s = slice_circle(
-        load_model(ROOT / "validation" / "cases" / "acads_1a.yaml"),
+        load_model(ROOT / "examples" / "acads_1a.yaml"),
         Circle(152.85169803594422, 201.32018577191627, 88.52516949729228),
     )
     with pytest.raises(SpencerError, match="no interslice angle"):

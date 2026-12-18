@@ -213,7 +213,7 @@ def critical_circle(
 
     circle = Circle(*best.x)
     s = slice_circle(model, circle, n_slices)
-    result = _solve(s, method)
+    result = solve(s, method)
     for w in result.warnings:
         warnings.append(f"on the critical circle: {w}")
     return SearchResult(
@@ -241,7 +241,8 @@ def _penalised(f: float) -> float:
     return f if np.isfinite(f) else PENALTY
 
 
-def _solve(s: Slices, method: str):
+def solve(s: Slices, method: str):
+    """One method's full answer on a sliced circle: 'ordinary', 'bishop' or 'spencer'."""
     if method == "ordinary":
         return ordinary_method(s)
     if method == "bishop":
@@ -260,7 +261,7 @@ def _factor_of_safety(model: SlopeModel, circle: Circle | None, method: str, lim
     if not limits.allows(s):
         return np.inf
     try:
-        r = _solve(s, method)
+        r = solve(s, method)
     except SpencerError:
         return np.inf
     f = r.fs

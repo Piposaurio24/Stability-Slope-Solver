@@ -1,0 +1,23 @@
+# Fredlund & Krahn (1977), the homogeneous slope of fredlund_krahn_1977.yaml
+# with pore pressure by ru = 0.25: benchmark case fk77_ru. Everything but the
+# water block is the same as that file (a test checks they stay the same).
+# Published on the circle centre (120, 90) ft, R = 80 ft:
+#   ordinary 1.607, Bishop 1.766, Spencer 1.761
+#   slope run examples/fredlund_krahn_1977_ru.yaml --circle 120 90 80
+name: Fredlund & Krahn (1977), homogeneous slope, ru = 0.25
+units: US
+surface:          # [x, y] ft
+  - [0, 60]
+  - [60, 60]      # crest
+  - [140, 20]     # toe
+  - [180, 20]
+soils:
+  Clay:
+    unit_weight: 120     # pcf
+    cohesion: 600        # c', psf
+    friction_angle: 20   # phi', degrees
+layers:
+  - soil: Clay
+base: 0           # ft, the bottom of the Slide model
+water:
+  ru: 0.25
