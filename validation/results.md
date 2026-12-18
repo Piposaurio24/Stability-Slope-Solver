@@ -52,6 +52,8 @@ Found by the search (step 11) with its default grid and limits. Lengths in m, as
 
 ![F against the number of slices](../docs/figures/convergence.png)
 
+The figure is drawn by `python docs/make_figures.py`.
+
 F on a fixed circle as the number of slices grows. On ACADS 1(c) the slicer forces edges at every layer boundary and bend, so a few small counts give more slices than asked for.
 
 **Fredlund & Krahn, dry, given circle**

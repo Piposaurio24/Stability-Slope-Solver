@@ -2,19 +2,15 @@
 
     python validation/run_validation.py
 
-Writes validation/results.md (the validation table, the critical circles and
-the slice-count study) and docs/figures/convergence.png and .svg. Takes about
+Writes validation/results.md: the validation table, the critical circles and
+the slice-count study. The figure of that study is drawn by
+docs/make_figures.py with the others (step 13). Takes about
 15 s: the ACADS cases search for the critical circle with each method.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
 from slope.benchmarks import (
     EXPLAINED,
@@ -27,12 +23,10 @@ from slope.benchmarks import (
     summary_counts,
 )
 from slope.inputs import FT_PER_M
-from slope.plot import plot_convergence, save_figure
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 RESULTS = HERE / "results.md"
-FIGURE = ROOT / "docs" / "figures" / "convergence"
 COUNTS = [4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200]
 
 
@@ -102,17 +96,12 @@ def main() -> None:
     n_fk, fs_fk = convergence(fk.model, fk.circle, COUNTS)
     n_ac, fs_ac = convergence(acads.model, acads_circle, COUNTS)
 
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
-    plot_convergence(n_fk, fs_fk, fk.reference, ax=axes[0], title="Fredlund & Krahn (1977), given circle")
-    plot_convergence(n_ac, fs_ac, acads.reference, ax=axes[1], title="ACADS 1(c), Bishop's critical circle")
-    fig.tight_layout()
-    save_figure(fig, FIGURE)
-    plt.close(fig)
-
     out += [
         "## Slice count",
         "",
         "![F against the number of slices](../docs/figures/convergence.png)",
+        "",
+        "The figure is drawn by `python docs/make_figures.py`.",
         "",
         "F on a fixed circle as the number of slices grows. On ACADS 1(c) the slicer forces edges at every layer "
         "boundary and bend, so a few small counts give more slices than asked for.",
@@ -133,7 +122,7 @@ def main() -> None:
 
     RESULTS.write_text("\n".join(out), encoding="utf-8", newline="\n")
     print(markdown_table(rows))
-    print(f"\nwrote {RESULTS.relative_to(ROOT)} and {FIGURE.relative_to(ROOT)}.png/.svg")
+    print(f"\nwrote {RESULTS.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

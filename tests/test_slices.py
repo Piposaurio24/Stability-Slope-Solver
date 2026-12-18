@@ -227,5 +227,5 @@ def test_plot_cross_section():
 
     m = load_model(ROOT / "examples" / "water_and_surcharge.yaml")
     ax = plot_cross_section(m, slice_circle(m, Circle(40, 80, 75)), title="check")
-    assert ax.get_title() == "check"
+    assert ax.get_title(loc="left") == "check"  # titles sit on the left (step 13)
     assert "Piezometric line" in ax.get_legend_handles_labels()[1]

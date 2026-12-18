@@ -4,7 +4,9 @@
 
 A 2D limit-equilibrium slope stability program in Python. It computes the factor of safety of a slope by the **ordinary method of slices**, **Bishop's simplified method** and **Spencer's method**, searches automatically for the critical circular slip surface, and is validated against published benchmark problems.
 
-> Work in progress: steps 1–12 of 16 are built. Packaging and the command line come next.
+![ACADS 1(c): a three-soil slope and its critical slip circle by Spencer's method, F = 1.372 against the referee's 1.39](docs/figures/cross_section_acads_1c.png)
+
+> Work in progress: steps 1–13 of 16 are built. Packaging and the command line come next.
 
 ## Validation
 
@@ -43,7 +45,7 @@ The [project guide (PDF)](docs/Slope_Stability_Solver_project_guide.pdf) explain
 **Stage 4 · Search, validate and chart**
 - [x] 11. Critical surface search
 - [x] 12. Validate against benchmarks: [validation/results.md](validation/results.md); the Fredlund & Krahn water-table case runs once its line is digitized (step 2)
-- [ ] 13. Figures
+- [x] 13. Figures: [docs/figures/](docs/figures/), drawn by `python docs/make_figures.py`
 
 **Stage 5 · Package and publish**
 - [ ] 14. Package it
@@ -91,11 +93,11 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The program loads a slope, finds the factor of safety of a trial circle by the ordinary method, Bishop's simplified method and Spencer's method, and searches for the critical circle. `python validation/run_validation.py` reruns the validation. The figures (step 13) and the command line (step 14) come next.
+The program loads a slope, finds the factor of safety of a trial circle by the ordinary method, Bishop's simplified method and Spencer's method, and searches for the critical circle. `python validation/run_validation.py` reruns the validation and `python docs/make_figures.py` redraws the figures. The command line (step 14) comes next.
 
 ```python
 from slope import Circle, bishop_simplified, load_model, ordinary_method, slice_circle, spencer
-from slope.plot import plot_cross_section
+from slope.plot import plot_cross_section, plot_fs_contours, save_figure
 
 m = load_model("validation/cases/fredlund_krahn_1977.yaml")
 s = slice_circle(m, Circle(xc=120, yc=90, radius=80))  # 30 slices by default
@@ -114,18 +116,20 @@ from slope import critical_circle
 a = load_model("validation/cases/acads_1a.yaml")
 c = critical_circle(a, "bishop")  # grid of centres and radii, then Nelder-Mead
 print(c.summary())  # Bishop: F = 0.986 ... (ACADS referee 1.00, Slide 0.987)
-plot_cross_section(a, c.slices)
+ax = plot_cross_section(a, c.slices, note=f"Bishop F = {c.fs:.3f}")
+plot_fs_contours(a, c)  # lowest F at each trial centre
+save_figure(ax.figure, "acads_1a")  # acads_1a.png and acads_1a.svg
 ```
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `src/slope/` | The package: `soils`, `geometry`, `water`, `loads`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `benchmarks` (the validation runner), `plot` (a first version; step 13 adds the rest of the figures). |
+| `src/slope/` | The package: `soils`, `geometry`, `water`, `loads`, `inputs` (file format and checks), `slices`, `methods/` (`oms`, `bishop`, `spencer`), `search`, `benchmarks` (the validation runner), `plot` (cross-section, F contour map, convergence plot). |
 | `examples/` | Example input files |
 | `validation/` | Benchmark cases, their published factors of safety, and the validation results (`run_validation.py`, `results.md`) |
 | `tests/` | pytest tests |
-| `docs/` | Theory notes, the project guide and the script that builds it |
+| `docs/` | Theory notes, the project guide and the script that builds it, the figures and `make_figures.py` |
 | `.github/workflows/` | CI: ruff and pytest on every push |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run before a pull request.

@@ -48,7 +48,9 @@ FIG_DIR = ROOT / "docs" / "figures"
 FIG_SLOPE = FIG_DIR / "guide_slope.png"
 FIG_SLICE = FIG_DIR / "guide_slice.png"
 FIG_ACADS = FIG_DIR / "guide_slices_acads_1c.png"
-FIG_CONVERGENCE = FIG_DIR / "convergence.png"  # written by validation/run_validation.py (step 12)
+FIG_CONVERGENCE = FIG_DIR / "convergence.png"  # these three are drawn by docs/make_figures.py (step 13)
+FIG_HERO = FIG_DIR / "cross_section_acads_1c.png"
+FIG_CONTOURS = FIG_DIR / "fs_contours_acads_1c.png"
 REPO = "https://github.com/Piposaurio24/Stability-Slope-Solver"
 
 INK = colors.HexColor("#191919")
@@ -154,15 +156,14 @@ def draw_acads_figure() -> None:
     """ACADS 1(c) cut into slices on Slide's critical circle: the checkpoint 2 picture."""
     model = load_model(ROOT / "validation" / "cases" / "acads_1c.yaml")
     circle = Circle(34.121 * FT_PER_M, 43.254 * FT_PER_M, 18.781 * FT_PER_M)
-    fig, ax = plt.subplots(figsize=(7.4, 3.3), dpi=220)
+    fig, ax = plt.subplots(figsize=(8.2, 3.3), dpi=220)
     plot_cross_section(model, slice_circle(model, circle), ax=ax)
     ax.set_xlim(85, 200)  # the slope and its surroundings; the model runs from 66 to 230 ft
     ax.set_ylim(64, 146)
     for t in ax.texts:  # the "base" label sits at the model's right edge, outside this view
         t.set_visible(False)
     _style_axes(ax)
-    fig.tight_layout()
-    fig.savefig(FIG_ACADS)
+    fig.savefig(FIG_ACADS, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -864,13 +865,28 @@ STAGES = [
             (
                 13,
                 "Figures",
-                "planned",
+                "done",
                 "The figures for the README, the write-up and the post.",
                 [
                     "Cross-section with the layers, water line, critical circle and slices.",
                     "A contour map of the factor of safety over the grid of centres, and the convergence plot from "
                     "step 12.",
                     "One consistent style, US units on the axes, saved as PNG and SVG.",
+                    f"<b>Built:</b> slope/plot.py draws three kinds of figure in one style: plot_cross_section, "
+                    f"plot_fs_contours and plot_convergence; save_figure writes PNG (200 dpi) and SVG. "
+                    f"{code('python docs/make_figures.py')} draws the four project figures into docs/figures/ in "
+                    "about 30 s.",
+                    "<b>Figures:</b> the hero, ACADS 1(c) with Spencer's critical circle in 30 slices and the three "
+                    "soils labelled with γ, c′ and φ′; the F map over the trial centres of that slope; the example "
+                    "slope with its water table, surcharge and critical circle; and the convergence plot.",
+                    "<b>Style:</b> white ground, ink text, muted axes; soils in warm neutrals, the slip surface and "
+                    "sliding mass blue, water a dashed lighter blue. Each method keeps one colour in every figure, "
+                    "from a palette checked for colour blindness. The F map uses a single hue, darkest where F is "
+                    "lowest, from a 24 × 24 grid so the contours are smooth; centres with no admissible circle are "
+                    "left blank.",
+                    "<b>What the map shows:</b> on ACADS 1(c) the low F lie in a narrow valley rising above the lower "
+                    "half of the slope face, and its lowest point is well inside the grid, so the default grid is "
+                    "wide enough.",
                 ],
             ),
         ],
@@ -881,8 +897,9 @@ STAGES = [
                 "Every case within ±3% or explained in writing",
                 "Hero figure good enough for the top of the README",
             ],
-            "Validation table complete (step 12): every result within ±3% or explained, the water-table case "
-            "open. The hero figure comes with step 13.",
+            "Met, with one line open. The validation table is complete (step 12): every result that can run is "
+            "within ±3% or explained, and the Fredlund &amp; Krahn water-table case waits on its piezometric "
+            "line (step 2). The hero figure is docs/figures/cross_section_acads_1c (step 13).",
         ),
     },
     {
@@ -951,7 +968,7 @@ def story() -> list:
         P("Slope Stability Solver", "title"),
         P("A guide to what the project does, why, and how it was built", "subtitle"),
         P(
-            f"Status: stages 1–3 of 5 · {done} of {len(all_steps)} steps done, {in_progress} in progress · "
+            f"Status: stages 1–4 of 5 · {done} of {len(all_steps)} steps done, {in_progress} in progress · "
             f"{today:%B} {today.day}, {today.year}",
             "subtitle",
         ),
@@ -1190,7 +1207,7 @@ def story() -> list:
                         "Report",
                         "The validation against published values, the figures, and the command line that runs it all.",
                         "slope/benchmarks.py<br/>slope/plot.py",
-                        "Validation built (step 12); figures and CLI in steps 13–14",
+                        "Validation and figures built (steps 12–13); command line in step 14",
                     ],
                 ],
                 [0.85 * inch, 3.15 * inch, 1.45 * inch, 1.05 * inch],
@@ -1286,9 +1303,26 @@ def story() -> list:
                     ),
                     Spacer(1, 10),
                 ]
+            if number == 13 and FIG_HERO.exists() and FIG_CONTOURS.exists():
+                s += [
+                    Image(str(FIG_HERO), width=6.4 * inch, height=6.4 * inch * _aspect(FIG_HERO)),
+                    P(
+                        "The hero figure: ACADS 1(c) and its critical circle by Spencer's method, found by the "
+                        "search (step 11). Lengths in ft and stresses in psf, converted from the SI file.",
+                        "small",
+                    ),
+                    Spacer(1, 8),
+                    Image(str(FIG_CONTOURS), width=4.6 * inch, height=4.6 * inch * _aspect(FIG_CONTOURS)),
+                    P(
+                        "The lowest factor of safety at each trial centre on ACADS 1(c) (Bishop), with the critical "
+                        "circle. The minimum lies well inside the grid.",
+                        "small",
+                    ),
+                    Spacer(1, 10),
+                ]
             if number == 6:
                 s += [
-                    Image(str(FIG_ACADS), width=6.2 * inch, height=6.2 * inch * 3.3 / 7.4),
+                    Image(str(FIG_ACADS), width=6.4 * inch, height=6.4 * inch * _aspect(FIG_ACADS)),
                     P(
                         "ACADS 1(c) with Slide's critical circle, cut into 30 slices. Edges fall where the circle "
                         "crosses each layer boundary, so every slice base lies in one soil. Drawn by "
@@ -1366,7 +1400,7 @@ def story() -> list:
                             "src/slope/",
                             "The package: soils, geometry, water, loads, inputs (file format and checks), slices, "
                             "methods/ (oms, bishop, spencer), search, benchmarks (the validation runner), plot "
-                            "(a first version; step 13 adds the rest).",
+                            "(the figures).",
                         ],
                         [
                             "examples/",
@@ -1378,7 +1412,11 @@ def story() -> list:
                             "(run_validation.py writes results.md)",
                         ],
                         ["tests/", "Automated tests (pytest)"],
-                        ["docs/", "theory.md (the equations), this guide and the script that builds it"],
+                        [
+                            "docs/",
+                            "theory.md (the equations), this guide and build_guide.py, which builds it; "
+                            "make_figures.py and the figures in figures/",
+                        ],
                         [".github/workflows/", "CI: ruff and pytest on every push and pull request"],
                         ["pyproject.toml", "Package definition, dependencies and ruff settings"],
                         [
