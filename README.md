@@ -8,7 +8,7 @@
 
 ![ACADS 1(c): a three-soil slope and its critical slip circle by Spencer's method, F = 1.372 against the referee's 1.39](docs/figures/cross_section_acads_1c.png)
 
-Will this slope slide? Geotechnical engineers answer that with the method of slices: cut a trial slip surface into vertical slices, balance the forces on each, and compare the soil's strength with what it takes to hold the mass up. That ratio is the factor of safety, F; below 1 the slope fails. The answer is the lowest F over all possible slip surfaces. This program does that for 2D cross-sections with layered soils, groundwater and surface loads, by the **ordinary method**, **Bishop's simplified method** and **Spencer's method**, the same calculation commercial programs such as Slide2 and SLOPE/W run. It was built from scratch in Python as a portfolio project, with the emphasis on showing that the numbers are right.
+Will this slope slide? Geotechnical engineers answer that with the method of slices: cut a trial slip surface into vertical slices, balance the forces on each, and compare the soil's strength with what it takes to hold the mass up. That ratio is the factor of safety, F; below 1 the slope fails. The answer is the lowest F over all possible slip surfaces. This program does that for 2D cross-sections with layered soils, groundwater and surface loads, by the **ordinary method**, **Bishop's simplified method** and **Spencer's method**, the same calculation commercial programs such as Slide2 and SLOPE/W run. It was built from scratch in Python as a portfolio project, with the emphasis on showing that the numbers are right. The [one-page write-up](docs/writeup.md) tells the story: what it does, how it was checked, and what Bishop and Spencer taught along the way.
 
 ## Quick start
 
@@ -193,6 +193,8 @@ The solver, search, validation, figures and command line are complete. Still ope
 - a hand calculation of one circle by the ordinary method, to compare with the code (a test waits for its value);
 - Bishop's equation derived by hand in docs/theory.md.
 
+Ideas for version 2 (non-circular surfaces, a seismic coefficient, Morgenstern–Price, tension cracks and more) are at the end of the [write-up](docs/writeup.md#limits-and-version-2).
+
 <details>
 <summary>The 16 planned steps</summary>
 
@@ -220,7 +222,7 @@ The solver, search, validation, figures and command line are complete. Still ope
 **Stage 5 · Package and publish**
 - [ ] 14. Package it: `slope run` and the [examples](examples/) are done; the v1.0 release is still to come
 - [x] 15. README and the [demo notebook](examples/demo.ipynb)
-- [ ] 16. Write-up and sharing
+- [ ] 16. Write-up and sharing: the [write-up](docs/writeup.md) is done; the post is still to come
 
 </details>
 

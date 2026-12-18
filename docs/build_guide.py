@@ -948,13 +948,21 @@ STAGES = [
             (
                 16,
                 "Write-up and sharing",
-                "planned",
+                "progress",
                 "Tell people about it.",
                 [
                     "One page: the problem, the methods, the validation, and what Bishop and Spencer taught.",
                     "A LinkedIn post with the hero figure, and a resume line with a number in it, such as "
                     '"validated on 4 benchmarks within 2%".',
                     "A list of version 2 ideas: non-circular surfaces, a seismic coefficient.",
+                    "<b>Written:</b> docs/writeup.md, linked from the top of the README: the problem, what was built, "
+                    "the validation table, five lessons (moment equilibrium carries most of the answer on a circle; "
+                    "the same method can differ by 5% with how pore pressure is taken off; a converged Bishop "
+                    "iteration can still be meaningless where m<sub>α</sub> ≤ 0; a search in sand runs to useless "
+                    "shallow circles without a minimum depth; check the references too), and seven version 2 "
+                    "ideas, each with a benchmark where one exists.",
+                    "<b>Left:</b> the LinkedIn post and the resume line, drafted for editing; the post waits for "
+                    "the v1.0 release.",
                 ],
             ),
         ],
